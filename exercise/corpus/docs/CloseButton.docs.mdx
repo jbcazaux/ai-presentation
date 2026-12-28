@@ -1,0 +1,86 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as CloseButtonStories from './CloseButton.stories'
+
+<Meta of={CloseButtonStories} />
+
+# CloseButton
+
+## Purpose and usage
+
+CloseButton is the shared control that closes, dismisses, or removes the
+surface or item that contains it, such as a Toast, a Dialog, a Tag, or a
+dismissible Alert. It is a Button fixed to the low-emphasis `ghost` variant and
+the `small` size, with the shared close icon and no visible label.
+
+CloseButton does not decide what is closed and has no built-in label. The
+consumer owns the state of the thing being closed and always provides the
+accessible name. Use Button instead when the action is not a close, dismiss, or
+remove action, or when it needs a visible label. Do not use CloseButton for
+navigation.
+
+## Basic usage
+
+Pass an `aria-label` that names the action and, where useful, its target. The
+icon is decorative and never contributes to the name.
+
+```tsx
+import { CloseButton } from '@jbcazaux/robe-ui'
+
+export function DismissNotification({ onDismiss }: { onDismiss: () => void }) {
+  return <CloseButton aria-label="Dismiss notification" onPress={onDismiss} />
+}
+```
+
+<Canvas of={CloseButtonStories.Playground} />
+
+## Advanced usage
+
+### Naming with `aria-labelledby`
+
+Reference an existing element when it already names the action, such as a
+dialog title. One of `aria-label` or `aria-labelledby` is always required, also
+when a `slot` is passed.
+
+```tsx
+import { CloseButton } from '@jbcazaux/robe-ui'
+
+export function CloseDialog() {
+  return (
+    <>
+      <span id="settings-title">Close settings dialog</span>
+      <CloseButton aria-labelledby="settings-title" />
+    </>
+  )
+}
+```
+
+<Canvas of={CloseButtonStories.LabelledBy} />
+
+### Slots
+
+Pass `slot` so a React Aria Components parent can supply props to the control,
+such as `close` for Toast and Dialog or `remove` for TagGroup. Props passed
+directly take precedence over the slot context, and both `onPress` handlers
+run. The accessible name must still be passed.
+
+```tsx
+import { CloseButton } from '@jbcazaux/robe-ui'
+
+export function DialogClose() {
+  return <CloseButton aria-label="Close dialog" slot="close" />
+}
+```
+
+### Colored surfaces
+
+The icon uses the color inherited from its surroundings, so it follows the
+text color of a colored Toast or Alert. The surrounding context is responsible
+for a color with enough contrast against its surface.
+
+<Canvas of={CloseButtonStories.OnLevelSurfaces} />
+
+### Disabled consumers
+
+CloseButton has no disabled state. A consuming component that is disabled must
+not render it.

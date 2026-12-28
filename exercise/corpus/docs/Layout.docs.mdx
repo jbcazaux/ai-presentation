@@ -1,0 +1,449 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks'
+
+import * as LayoutStories from './Layout.stories'
+import shellCss from './layout-shell.css?raw'
+
+<Meta of={LayoutStories} />
+
+# Layout
+
+## Purpose and usage
+
+The layout tokens describe the frame of an application page: the lateral margin,
+the gutter between blocks of content, and the maximum width of the content.
+Unlike component tokens, their values change with the viewport width.
+
+They are built into their own stylesheet, `layout.css`, because they belong to
+the application and not to the design-system components. Components never use
+them: their size and spacing stay the same at every viewport width.
+
+A second stylesheet, `layout-shell.css`, is a ready-made helper for application
+authors. It uses the tokens to style two page layouts, a centered page and an
+app shell, through plain global classes (`layout-page` and `app-shell-*`). Load
+both after `tokens.css`, which they depend on, and write the markup described
+below.
+
+```ts
+import '@jbcazaux/robe-ui/tokens.css'
+import '@jbcazaux/robe-ui/tokens.dark.css'
+import '@jbcazaux/robe-ui/layout.css'
+import '@jbcazaux/robe-ui/layout-shell.css'
+```
+
+The helper is plain CSS and not a component: you write the markup, and you can
+override any of its variables. The complete file is shown at the end of the
+[App shell](#app-shell) section.
+
+## Tokens
+
+<table>
+  <thead>
+    <tr>
+      <th>CSS variable</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>--layout-margin</code>
+      </td>
+      <td>Minimum lateral space between the page edge and the content.</td>
+    </tr>
+    <tr>
+      <td>
+        <code>--layout-gutter</code>
+      </td>
+      <td>Gap between adjacent blocks of content.</td>
+    </tr>
+    <tr>
+      <td>
+        <code>--layout-content-max-width</code>
+      </td>
+      <td>Maximum width of the content area.</td>
+    </tr>
+    <tr>
+      <td>
+        <code>--layout-header-height</code>
+      </td>
+      <td>Minimum height of the application header.</td>
+    </tr>
+    <tr>
+      <td>
+        <code>--layout-footer-height</code>
+      </td>
+      <td>Minimum height of the application footer.</td>
+    </tr>
+    <tr>
+      <td>
+        <code>--layout-shell-radius</code>
+      </td>
+      <td>Radius of the outer corners of the app shell (8px).</td>
+    </tr>
+    <tr>
+      <td>
+        <code>--layout-shell-blur-radius</code>
+      </td>
+      <td>Blur applied to content scrolling under the edges of main (8px).</td>
+    </tr>
+    <tr>
+      <td>
+        <code>--layout-shell-blur-size</code>
+      </td>
+      <td>Width of the band along each edge where the blur fades in (24px).</td>
+    </tr>
+  </tbody>
+</table>
+
+`--layout-margin`, `--layout-gutter` and `--layout-header-height` follow the
+viewport tiers below. Each
+tier applies from its minimum width upward (mobile first) and only redefines the
+tokens that change, so a value stays in place until a wider tier replaces it.
+`--layout-content-max-width` is the same at every tier (`--size-content-2xl`,
+1280px), and so is `--layout-footer-height` (48px).
+
+<table>
+  <thead>
+    <tr>
+      <th>Tier</th>
+      <th>From</th>
+      <th>Margin</th>
+      <th>Gutter</th>
+      <th>Header height</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>mobile-small</td>
+      <td>any width</td>
+      <td>16px</td>
+      <td>16px</td>
+      <td>56px</td>
+    </tr>
+    <tr>
+      <td>tablet-portrait</td>
+      <td>426px (26.625em)</td>
+      <td>24px</td>
+      <td>16px</td>
+      <td>56px</td>
+    </tr>
+    <tr>
+      <td>tablet-landscape</td>
+      <td>769px (48.0625em)</td>
+      <td>24px</td>
+      <td>24px</td>
+      <td>64px</td>
+    </tr>
+    <tr>
+      <td>desktop-small</td>
+      <td>1025px (64.0625em)</td>
+      <td>32px</td>
+      <td>24px</td>
+      <td>64px</td>
+    </tr>
+    <tr>
+      <td>desktop-large</td>
+      <td>1441px (90.0625em)</td>
+      <td>32px</td>
+      <td>32px</td>
+      <td>64px</td>
+    </tr>
+  </tbody>
+</table>
+
+The breakpoints are `em` media queries, so they follow the browser's text size
+as well as the window width. The pixel values above assume the default 16px.
+
+## Basic usage
+
+The first layout is a centered page. Give the page element the `layout-page`
+class:
+
+```html
+<main class="layout-page">
+  <h1>Account settings</h1>
+  <p>…</p>
+</main>
+```
+
+<Canvas of={LayoutStories.CenteredPage} />
+
+### `.layout-page`
+
+The page container. It is the only element that reads the margin and the
+maximum width.
+
+- `inline-size: min(100%, var(--layout-content-max-width))` makes the container
+  as wide as the viewport, but never wider than the maximum width.
+- `margin-inline: auto` centers the container when the viewport is wider than
+  the maximum width. The side space then comes from the centering, not from the
+  margin token.
+- `padding-inline: var(--layout-margin)` keeps the content away from the edges.
+  With `box-sizing: border-box`, the padding is taken from the container width
+  and never adds to it.
+
+### Spacing blocks with the gutter
+
+Use `--layout-gutter` for the space between blocks of content, for example in a
+grid of cards:
+
+```css
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--size-content-xs)), 1fr)
+  );
+  gap: var(--layout-gutter);
+}
+```
+
+The columns are as many as fit, each at least `--size-content-xs` wide, so the
+grid needs no media query: the content reflows by itself and the gutter changes
+with the tier. The colored area in the example is the page container (the
+example's own styling): the margin is the canvas on each side of it.
+
+## How the page behaves
+
+Below the maximum width the content fills the viewport, minus the margin on each
+side. The margin is the only space on the sides, so it is what you see change
+from tier to tier.
+
+Once the viewport is wider than the maximum width plus two margins (1280px +
+2 × 32px = 1344px with the current tokens), the content stops growing. The extra
+space is shared by the two automatic margins, and the margin token only remains
+as the container's inner padding. The margin tiers therefore matter most on
+narrow and medium screens, and for full-width layouts.
+
+To see this, resize the browser window: the example above renders in an iframe
+as wide as this page. You can also open the story on its own and use Storybook's
+viewport toolbar. The colored area is the content, and the margin is the canvas
+on each side of it.
+
+## App shell
+
+The second layout is an application shell. It is inset from the screen edge, and
+its header, navigation, main region, and footer are regions that touch each
+other, each with its own background. On wide screens the navigation spans the
+full height under the header, and the footer sits in the main column:
+
+```
+┌──────────────────────────────────────┐
+│ header                               │
+├──────────┬───────────────────────────┤
+│          │ main (scrolls)            │
+│ navbar   │                           │
+│          ├───────────────────────────┤
+│          │ footer                    │
+└──────────┴───────────────────────────┘
+```
+
+Write the markup in this order. The helper only styles it, and the order matters
+for the reading and focus order (see
+[Navigation on narrow and wide screens](#navigation-on-narrow-and-wide-screens)):
+
+```html
+<div class="app-shell">
+  <header class="app-shell-header">…</header>
+  <nav class="app-shell-nav app-shell-nav-wide" aria-label="Account">
+    <ul class="app-shell-nav-list">
+      …
+    </ul>
+  </nav>
+  <div class="app-shell-main-frame">
+    <main class="app-shell-main">
+      <div class="app-shell-content">…</div>
+    </main>
+  </div>
+  <nav class="app-shell-nav app-shell-nav-narrow" aria-label="Account">
+    <ul class="app-shell-nav-list">
+      …
+    </ul>
+  </nav>
+  <footer class="app-shell-footer">…</footer>
+</div>
+```
+
+<Canvas of={LayoutStories.AppShell} />
+
+### `.app-shell`
+
+The shell is a CSS grid on the page background (`--colors-surface-canvas`).
+
+- `padding: var(--dimensions-sm)` is the small, fixed space (8px) between the
+  screen edge and the shell. It does not use a layout token: the regions' own
+  padding already follows the viewport, and a second responsive space around
+  them would add up to it.
+- `block-size: 100dvh` makes the shell exactly as tall as the screen, so the
+  whole app is always visible and the page itself never scrolls. The main region
+  takes the remaining height (`minmax(0, 1fr)`) and the other regions keep their
+  natural height, or their minimum height for the header and the footer.
+
+### The regions
+
+`.app-shell-header`, `.app-shell-nav`, `.app-shell-main-frame`, and
+`.app-shell-footer` each fill their
+grid area. The header spans the full width of the shell. From the
+tablet-landscape tier (769px) the navigation and main share the middle row, and
+the footer sits under main, in the same column. There is no gap between regions:
+their different backgrounds separate them.
+
+Inside a region, `padding-inline: var(--layout-margin)` is the minimum space
+between the region edge and its content, as in the centered page.
+
+Each region background is a default, read through a custom property with a
+fallback, for example
+`var(--app-shell-nav-background, var(--colors-surface-subtle))`. An application
+overrides a region by setting `--app-shell-header-background`,
+`--app-shell-nav-background`, `--app-shell-main-background`, or
+`--app-shell-footer-background` on the shell or on a parent.
+
+### Scrolling
+
+Only the main region scrolls (`overflow-y: auto`), so the header, the navigation
+and the footer stay in place. The scrollbar sits at the edge of the full-width
+region and not inside the centered content.
+
+The main element is not focusable by itself. Keyboard users scroll it by
+focusing the interactive content inside it, such as links, buttons, and form
+fields: the browser scrolls a focused element into view, and the arrow keys and
+Page Down then scroll the region. This relies on the main region always
+containing something focusable, as the cards in the example do with their
+buttons. A main region that can scroll but only holds text would need
+`tabindex="0"` and a focus indicator so that keyboard users can reach it.
+
+### `.app-shell-content`
+
+The main region is full width. Only the `.app-shell-content` wrapper inside it is capped
+and centered, with the same `min(100%, var(--layout-content-max-width))` and
+`margin-inline: auto` as the page container of the first layout. Inside the
+wrapper, `gap: var(--layout-gutter)` spaces the blocks of content.
+
+Because the navigation takes part of the width, the cap is reached later than on
+a centered page: it binds once the main region, not the screen, is wider than the
+maximum width plus two margins.
+
+### Corners
+
+Only the outer corners of the shell are rounded, with `--layout-shell-radius`.
+The corners depend on the layout:
+
+- On narrow screens: the top corners of the header and the bottom corners of the
+  footer.
+- From 769px: the top corners of the header, the bottom end corner of the footer,
+  and the bottom start corner of the navigation, which reaches the bottom of the
+  shell on that side.
+
+The CSS uses logical corners (`border-start-start-radius` and so on), so the
+rounding mirrors in right-to-left languages. The regions between the corners,
+such as main and the narrow navigation, stay square. Set
+`--layout-shell-radius: 0` to remove the rounding.
+
+### Scroll blur
+
+Content that scrolls under a neighbouring region is blurred along that edge of
+main, so it does not end in a hard cut. The blur fades out toward the inside of
+main over `--layout-shell-blur-size`, and its strength is
+`--layout-shell-blur-radius`.
+
+- At every width, the top edge (under the header) and the bottom edge (above the
+  footer, or above the navigation on narrow screens) are blurred.
+- From 769px the start edge (next to the navigation) is blurred too.
+
+The blur is a decorative overlay on a frame element around main
+(`.app-shell-main-frame`). It is a pseudo-element, so it is not in the accessibility
+tree, and it ignores pointer events, so it never blocks a click or the
+scrollbar. Each edge reads its own band width (`--app-shell-blur-top`,
+`--app-shell-blur-bottom`, `--app-shell-blur-start`), and a width of 0 disables that
+edge. The effect is removed for users who ask for reduced transparency
+(`prefers-reduced-transparency`), and the start edge mirrors in right-to-left
+languages.
+
+To remove the blur, set `--layout-shell-blur-radius: 0` on the shell or on a
+parent. To change the strength or the width of the fade, override the two tokens
+the same way as the heights above.
+
+### Header and footer heights
+
+`--layout-header-height` and `--layout-footer-height` are the minimum heights of
+the header and the footer (`min-block-size`). They are minimums so that enlarged
+text or a taller logo makes the region grow instead of being clipped. The header
+is 56px on narrow screens and 64px from 769px, and the footer is 48px. Both
+regions center their content vertically.
+
+### Overriding the heights and backgrounds
+
+The shell reads everything through CSS custom properties, so an application
+changes it with plain CSS and no change to the library. Set the property on the
+shell element or on any ancestor:
+
+```css
+.my-app-shell {
+  --layout-header-height: 72px;
+  --layout-footer-height: 40px;
+  --app-shell-header-background: var(--colors-surface-default);
+}
+```
+
+A value set on an element wins over the one that `layout.css` sets on `:root`,
+at every viewport width. To override on `:root` instead, load the application
+stylesheet after `layout.css`: both have the same specificity, so the later one
+wins, but only if it is not inside a media query that applies at fewer widths.
+
+### Navigation on narrow and wide screens
+
+The shell has two navigations, one for each layout, and only one is displayed:
+
+- Below the tablet-landscape tier (769px), a row of links is displayed below the
+  main region.
+- From 769px upward, a vertical list is displayed in a 200px column on the left,
+  under the header and next to both main and the footer. If the list is longer
+  than the column, the column scrolls (`overflow-y: auto`). Its links are
+  focusable, so keyboard users reach the hidden ones without further work.
+
+`display: none` removes the hidden navigation from the accessibility tree and
+from the tab order, so assistive technologies only ever see one. In the document,
+the wide navigation comes before the main region and the narrow one after it.
+The reading and focus order therefore always match what is on screen, which a
+single navigation moved by the grid could not guarantee. Give both the same
+accessible name.
+
+### The complete stylesheet
+
+This is the whole of `layout-shell.css`, as published:
+
+<Source code={shellCss} language="css" />
+
+## Advanced usage
+
+### Full-width pages
+
+A layout without a maximum width, such as a dashboard, keeps the margin at every
+viewport size. Drop the `inline-size` cap and the centering, and keep the
+padding.
+
+```css
+.dashboard {
+  padding-inline: var(--layout-margin);
+}
+```
+
+### A narrower page
+
+`--layout-content-max-width` is a role that points to the static
+`--size-content-*` scale. A page that suits a narrower measure, such as long
+reading text, picks another step of that scale instead of changing the layout
+file.
+
+```css
+.article {
+  --layout-content-max-width: var(--size-content-md);
+}
+```
+
+### Spacing inside components
+
+Do not use `--layout-*` to space the inside of a component. The tokens exist to
+frame a page, and the design-system components keep their own fixed spacing. A
+component that needs a different internal spacing uses the `--dimensions-*`
+scale.

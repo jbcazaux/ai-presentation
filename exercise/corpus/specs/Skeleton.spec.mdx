@@ -1,0 +1,438 @@
+# Skeleton
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Skeleton`
+
+## Purpose
+
+Skeleton reserves the shape of content that has not been fetched yet. It renders
+a decorative neutral block with a subtle shimmer so a layout can settle before
+the real data arrives.
+
+Skeleton is a placeholder, not a status indicator. It is always hidden from
+assistive technology and must be paired with an accessible loading
+announcement owned by the surrounding region.
+
+## Implementation foundation
+
+Skeleton does not use React Aria Components. It defines no interaction pattern
+to compose, and no React Aria primitive supplies its behavior.
+
+Render one native `span` root with no ARIA role. The root always carries
+`aria-hidden="true"`, so the placeholder and its shimmer are removed from the
+accessibility tree. Do not use a progress element, a `status` role, or a live
+region. Loading semantics belong to the surrounding region, not to Skeleton.
+
+## Anatomy
+
+- One native `span` root.
+- A neutral gray fill.
+- A soft horizontal shimmer band that sweeps across the fill.
+- Rounded corners.
+- No text, icon, children, or separate parts.
+
+## Variants, sizes, and states
+
+Skeleton has no variants or sizes. Its width is controlled by `width` or the
+full-width default; its height is controlled by `height` or the default height
+token.
+
+Skeleton has no hover, pressed, selected, disabled, read-only, invalid, or focus
+state. It is never interactive and never receives focus. Its only state-like
+change is motion: the shimmer runs when the user has no reduced-motion
+preference and is removed when `prefers-reduced-motion: reduce` is active.
+
+There is no state precedence to define.
+
+## Behavior
+
+- The root is one native `span` with `aria-hidden="true"` and no role.
+- Height: the root's `block-size` is the `height` prop when provided; otherwise
+  it is the `skeleton.height` token, one line of default Typography content.
+- A number `height` or `width` is interpreted as pixels. A string is used as a
+  CSS length.
+- Full-width default: when `width` is omitted, the root is `display: block` and
+  its `inline-size` is `100%` of the containing block. `fullWidth` defaults to
+  `true` and makes this explicit.
+- Fixed width: when `width` is provided, the root is `display: inline-block`
+  and its `inline-size` is the provided width. `fullWidth` must be omitted; it
+  cannot be passed with `width`.
+- `fullWidth` is only valid when `width` is omitted. Passing `fullWidth` with
+  `width` is a TypeScript error and throws a `TypeError` at runtime. Without
+  `width`, only `true` is valid; `fullWidth={false}` is also a TypeScript error
+  and a runtime `TypeError`.
+- The root paints the `skeleton.background` fill, uses the `skeleton.radius`
+  corner radius, and paints a shimmer band in `skeleton.highlight`.
+- The shimmer sweeps horizontally across the box and repeats continuously. Its
+  duration, easing, and iteration count are fixed by the Skeleton motion
+  tokens. There is no speed prop.
+- Under `prefers-reduced-motion: reduce`, the shimmer and its animation are
+  removed. The static gray fill remains, with the same reserved size.
+- Under forced colors, the fill becomes the `CanvasText` system color, the
+  shimmer is removed, and the animation is removed, so the placeholder remains
+  visible.
+- Skeleton is not an interactive surface and has no pointer, keyboard, or focus
+  behavior.
+- Skeleton adds no margin or padding. Spacing between skeletons stays
+  contextual.
+- `className` is applied to the root, merged with Skeleton's own class with the
+  consumer class last.
+- Skeleton forwards only `className`. It does not forward `style`, `id`,
+  `data-*`, `aria-*`, `role`, `tabIndex`, `children`, or event handlers. See
+  Forwarded attributes.
+- Skeleton is a leaf. It accepts no children and renders none.
+- Skeleton has no application state, events, callbacks, controlled or
+  uncontrolled value, or form participation.
+- Skeleton renders no text and composes no Typography. No Typography scale
+  applies.
+
+## Accessibility and motion
+
+- Skeleton is decorative and is always removed from the accessibility tree with
+  `aria-hidden="true"`. It has no role, accessible name, or description.
+- It is not focusable, has no tab stop, and has no keyboard behavior.
+- It must not be the only signal that content is loading. The surrounding region
+  must expose the loading state, for example with `aria-busy="true"` and a named
+  Spinner or status message, and announce when loading finishes.
+- Because Skeleton is decorative and carries no essential information, it does
+  not claim the WCAG 2.2 AA 3:1 threshold for essential non-text UI. The fill and
+  shimmer must still be visibly distinct from each other and from the
+  surrounding surface in both themes so the placeholder is perceivable.
+- The shimmer is non-essential motion. Under `prefers-reduced-motion: reduce`
+  it is removed completely; the static fill remains visible and the reserved
+  size does not change.
+- In forced-colors mode, Skeleton paints a solid `CanvasText` fill, removes the
+  shimmer, and removes the animation. It remains visible and keeps its size.
+- No consumer attribute can change these semantics: `aria-hidden`, `role`,
+  `tabIndex`, `aria-label`, `aria-live`, `aria-busy`, and the attributes not
+  listed in the Public API are not forwarded. A consumer that passes one past
+  the types still gets a hidden, non-focusable placeholder.
+- There is no focus indicator because the component cannot receive focus.
+
+## Public API
+
+| Prop        | Type               | Default                              | Description                                                                                                                                                                                                     |
+| ----------- | ------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `height`    | `number \| string` | `skeleton.height` (one content line) | Sets the block size. A number is pixels; a string is a CSS length. Overrides the default height token.                                                                                                          |
+| `width`     | `number \| string` | none (full width applies)            | Sets the inline size. A number is pixels; a string is a CSS length. When provided, the box is inline-block at that width and is not full width. `fullWidth` must be omitted.                                    |
+| `fullWidth` | `true`             | `true`                               | Only valid when `width` is omitted, where it fills the container. It cannot be passed with `width`; that combination is a TypeScript error and a runtime `TypeError`. `false` without `width` is also rejected. |
+| `className` | `string`           | none                                 | Adds a consumer class to the root, merged with Skeleton's own class with the consumer class last.                                                                                                               |
+
+`height`, `width`, `fullWidth`, and `className` are the only public props.
+Skeleton accepts no children, `style`, `id`, `data-*`, ARIA attributes, role,
+tab index, or event handlers.
+
+### Prop combinations
+
+The public props type is a discriminated union so TypeScript rejects
+`fullWidth` whenever `width` is provided and rejects `fullWidth={false}` when no
+width is provided:
+
+```ts
+type SkeletonProps = {
+  height?: number | string
+  className?: string
+} & (
+  | { width: number | string; fullWidth?: never }
+  | { width?: undefined; fullWidth?: true }
+)
+```
+
+| `width`  | `fullWidth`       | TypeScript | Runtime     | Result                                                    |
+| -------- | ----------------- | ---------- | ----------- | --------------------------------------------------------- |
+| omitted  | omitted           | valid      | valid       | Full width (default).                                     |
+| omitted  | `true`            | valid      | valid       | Full width.                                               |
+| omitted  | `false`           | type error | `TypeError` | Not supported; a width is required.                       |
+| provided | omitted           | valid      | valid       | Fixed width.                                              |
+| provided | `true` or `false` | type error | `TypeError` | Not supported; `fullWidth` cannot be passed with a width. |
+
+The runtime errors are `TypeError`s with these messages:
+
+- `Skeleton does not accept fullWidth when width is provided`
+- `Skeleton requires width when fullWidth is false`
+
+## Forwarded attributes
+
+Skeleton forwards exactly `className` to the root, merged with Skeleton's own
+class and with the consumer class last.
+
+Everything else a `span` could take is not part of the public API and is neither
+forwarded nor applied. In particular, Skeleton does not forward `style`, `id`,
+`data-*`, `aria-*`, `role`, `tabIndex`, `children`, or event handlers. The root's
+`aria-hidden="true"` and lack of role come only from Skeleton.
+
+This contract is stated as what reaches the DOM. The component's props type
+excludes the attributes TypeScript can exclude, but TypeScript accepts any
+hyphenated JSX attribute (`aria-*`, `data-*`) whatever the props type says.
+Skeleton therefore ignores every hyphenated attribute other than `className`
+even when it is passed.
+
+## Token contract
+
+Skeleton uses one `skeleton` group in `tokens/components.json`. Every value is a
+component alias of an existing semantic or primitive token; Skeleton adds no
+primitive or semantic token. These seven tokens are the full contract.
+
+### Resolved tokens
+
+| Role                      | Component token                    | CSS custom property                  | Alias                        | Resolved value                                              |
+| ------------------------- | ---------------------------------- | ------------------------------------ | ---------------------------- | ----------------------------------------------------------- |
+| Base gray fill            | `skeleton.background`              | `--skeleton-background`              | `colors.surface.placeholder` | light `#d3d6dd` (neutral.300); dark `#3c3f4b` (neutral.700) |
+| Shimmer band              | `skeleton.highlight`               | `--skeleton-highlight`               | `colors.surface.default`     | light `#ffffff`; dark `#14161d` (neutral.900)               |
+| Rounded corners           | `skeleton.radius`                  | `--skeleton-radius`                  | `radius.interactive.md`      | `6px`                                                       |
+| Default block height      | `skeleton.height`                  | `--skeleton-height`                  | `dimensions.24`              | `24px`                                                      |
+| Duration of one sweep     | `skeleton.motion.shimmer.duration` | `--skeleton-motion-shimmer-duration` | `motion.loading.duration`    | `1s` (`motion.duration.1000`)                               |
+| Easing of one sweep       | `skeleton.motion.shimmer.easing`   | `--skeleton-motion-shimmer-easing`   | `motion.loading.easing`      | `cubic-bezier(0, 0, 1, 1)` (`motion.easing.linear`)         |
+| Repetition of the shimmer | `skeleton.motion.shimmer.count`    | `--skeleton-motion-shimmer-count`    | `motion.loading.count`       | `infinite` (`motion.count.infinite`)                        |
+
+- **Fill.** `colors.surface.placeholder` is the shared neutral role for
+  placeholder content that stands in for unloaded content, such as a Skeleton. It
+  differs from `colors.surface.default`, `colors.surface.canvas`, and
+  `colors.surface.elevated` in both themes, so it reads as a placeholder block on
+  any of them, including a dark Card. No status, brand, or inverse surface role
+  is used.
+- **Highlight.** `colors.surface.default` is neutral and separates from the fill
+  in both themes: it is lighter than the fill in light and darker in dark, which
+  the contract allows. Because the shimmer gradient uses `skeleton.background` at
+  both edges, the highlight matching the surface behind the block does not break
+  the block's outline; only the band's contrast against the fill matters. The
+  sweep direction is therefore not part of the contract.
+- **Radius.** `radius.interactive.md` (6 px) is the shared radius of default
+  controls and small indicators, so a placeholder block has the corners of the
+  compact elements it stands in for. It is not a pill.
+- **Height.** `dimensions.24` is the shared 24 px dimension primitive. It equals
+  one line of default Typography content at the default root (16 px content size
+  × `line-height.normal` 1.5) and is a fixed dimension, not the fluid typography
+  scale, so it does not change with the viewport. Skeleton reads only this token
+  and never consumes `font-size.*`, `line-height.*`, or any `typography.*` token,
+  so it does not violate the Typography-only rule.
+- **Motion.** The three shimmer roles alias the shared continuous-loading roles,
+  with the same `$type` as their sources (`duration`, `cubicBezier`, `string`).
+  The speed is fixed: there is no speed prop and no component-specific duration.
+- **No other tokens.** Skeleton adds no focus, state, spacing, padding, border, or
+  typography token, and no `ContentColor` alias. It has no color prop.
+- **No reduced-motion tokens.** The `prefers-reduced-motion: reduce` media query
+  removes the shimmer gradient and the animation and keeps the static fill, so
+  it introduces no new motion role.
+- **Gradient geometry is not a token.** The shimmer gradient uses
+  `skeleton.background` at both edges and `skeleton.highlight` in the middle, so
+  the block never loses its gray fill. Being twice the block's inline size and
+  sweeping across it is layout behavior, not a design value.
+- **Forced colors.** The `CanvasText` fill, with no shimmer and no animation, is a
+  system color and needs no component token.
+
+### Visibility and contrast checks
+
+Measured with WCAG 2.2 relative luminance on the resolved aliases, in both
+themes:
+
+| Pair                              | Light    | Dark     |
+| --------------------------------- | -------- | -------- |
+| Fill vs `colors.surface.default`  | `1.46:1` | `1.72:1` |
+| Fill vs `colors.surface.canvas`   | `1.37:1` | `1.84:1` |
+| Fill vs `colors.surface.elevated` | `1.46:1` | `1.59:1` |
+| Highlight vs fill                 | `1.46:1` | `1.72:1` |
+
+- Skeleton is decorative and hidden from assistive technology, and it must not be
+  the only loading cue, so it does not claim the WCAG 2.2 AA 3:1 threshold for
+  essential non-text UI. These ratios are below 3:1 and are not reported as
+  passing that threshold.
+- The pairs are still non-zero and distinguishable as large adjacent fields,
+  which is what the visual intent requires: a gray block that reads against the
+  default, canvas, and elevated surfaces and a shimmer band that reads against
+  the block. The weakest pairings are the fill against the light canvas
+  (`#d3d6dd` on `#f8f8fa`, `1.37:1`) and the fill against the dark elevated Card
+  surface (`#3c3f4b` on `#1b1e26`, `1.59:1`); they are recorded as limitations of
+  the neutral surface palette, not as a 3:1 pass.
+- The shared `colors.surface.placeholder` role solved the dark Card visibility
+  conflict: the previous `colors.surface.subtle` alias resolved to dark
+  `#374151`, identical to Card's `colors.surface.elevated`, so the fill measured
+  `1.00:1` there and the required loading Card example was invisible. With the
+  current palette the dark fill is `#3c3f4b` (neutral 700), at `1.59:1` against
+  the elevated Card surface.
+- A more pronounced shimmer would have to use the `colors.content.subtle` role,
+  which measures `3.50:1` light and `4.22:1` dark against the fill, but it is a
+  text role and is not reused for a decorative band. That, and any more
+  contrasted neutral surface step, are outside this component-token scope and are
+  not used.
+- In forced-colors mode the `CanvasText` fill provides a high-contrast
+  system-color block and no contrast token applies.
+
+`npm run build:tokens` emits every custom property above and resolves each alias
+chain in both themes (`--colors-surface-placeholder` → `--colors-neutral-300` /
+`--colors-neutral-700`, `--skeleton-height` → `--dimensions-24: 24px`, and
+`--skeleton-motion-shimmer-*` → `--motion-loading-*`).
+
+## Penpot composition
+
+The Penpot composition is authored in the Penpot phase. Penpot cannot express
+the shimmer animation, so the composition includes a static snapshot of the
+shimmer as a halo:
+
+- One rounded rectangle using `skeleton.background` and `skeleton.radius`, at the
+  default height from `skeleton.height`, in the default full-width mode. This is
+  the only Skeleton component on the page.
+- A centered `Shimmer halo` fill bound to `skeleton.highlight` and clipped to the
+  rounded bar, so the page shows the halo in the light and dark themes.
+- No animation, focus, disabled, invalid, or interactive state.
+- Every design value is a synchronized Skeleton token; no raw design values.
+
+The halo is a static snapshot of the runtime shimmer, not an animation Penpot
+can play. Its shape opacity of 0.55 and blur of 8 are review-only visual
+approximations of the sweep and are not new tokens.
+
+The runtime shimmer remains a CSS animation only. Reduced motion still removes
+it, and the Penpot halo added no new component token and no new prop.
+
+## Content guidance
+
+- Use Skeleton to reserve the shape of content that is loading. Match its width
+  and height to the content that will replace it so the layout does not shift.
+- Use several Skeletons for several lines of text. Vary their widths to
+  approximate a paragraph, and pass `height` when replacing a line whose text
+  style is not the default content style.
+- Do not put text, icons, or interactive elements inside Skeleton. It accepts no
+  children.
+- Always pair Skeleton with an accessible loading announcement owned by the
+  surrounding region. Skeleton alone tells assistive-technology users nothing.
+- Do not use Skeleton for an empty state, an error, or content that will never
+  arrive. Use the appropriate message or empty-state component instead.
+- Do not use Skeleton as decoration behind real content.
+
+## Required examples
+
+- A default full-width Skeleton line.
+- A fixed-width and fixed-height Skeleton block.
+- A paragraph placeholder made of several Skeleton lines with different widths.
+- A loading Card that combines Skeleton blocks with a visible or
+  assistive-technology-visible loading announcement, such as a named Spinner.
+
+The static reduced-motion and forced-colors presentations are verified by the
+unit and visual tests, not by separate stories. The `fullWidth` failures
+(`fullWidth` with `width`, and `fullWidth={false}` without `width`) are test
+cases, not Storybook examples.
+
+## Required checks
+
+- Storybook accessibility checks cover every story.
+- The root is a native `span` carrying `aria-hidden="true"`, with no role,
+  accessible name, or description.
+- The root is not focusable, has no tab stop, and has no keyboard behavior.
+- No consumer attribute changes these semantics: a `role`, `tabIndex`,
+  `aria-hidden`, `aria-label`, `aria-live`, `aria-busy`, `data-*`, or `id`
+  passed past the types does not reach the DOM or the accessibility tree, and
+  the placeholder remains hidden and non-focusable.
+- `className` reaches the root, merged with Skeleton's own class with the
+  consumer class last.
+- Skeleton forwards no other attribute: `style`, `children`, and event handlers
+  passed past the types do not reach the root, and no handler is attached.
+- The TypeScript type accepts every valid combination in the Prop combinations
+  table, rejects `fullWidth` whenever `width` is provided, rejects
+  `fullWidth={false}` without `width`, and rejects the excluded attributes. A
+  type-check fixture covers the valid and invalid combinations.
+- `fullWidth` with `width` passed from JavaScript throws the documented
+  `TypeError`, for both `true` and `false`. Without `width`, `fullWidth={false}`
+  also throws its documented `TypeError`.
+- With `width` provided and `fullWidth` omitted, the rendered inline size is the
+  `width` value.
+- With no `width`, the default inline size is `100%` of the containing block and
+  the root is `display: block`. With a `width`, the root is `display: inline-block`
+  and its computed inline size is the provided value.
+- A numeric `height` or `width` resolves to that many pixels. A string value
+  resolves as the corresponding CSS length.
+- When `height` is omitted, the computed block size equals the
+  `--skeleton-height` token. When `height` is provided, it overrides the token.
+- The computed background color equals `--skeleton-background`, the computed
+  corner radius equals `--skeleton-radius`, and the shimmer gradient uses
+  `--skeleton-highlight`.
+- Under the normal motion preference, the shimmer animation uses the
+  `--skeleton-motion-shimmer-duration`, `--skeleton-motion-shimmer-easing`, and
+  `--skeleton-motion-shimmer-count` values and repeats.
+- Under `prefers-reduced-motion: reduce`, the shimmer gradient and animation are
+  removed, the static fill remains, and the reserved size does not change.
+- In forced-colors mode, the computed background is the `CanvasText` system
+  color, the background image is `none`, the animation is `none`, the box keeps
+  its size, and it remains visible.
+- Skeleton participates in no HTML form and renders no controls.
+- Skeleton renders no text and composes no Typography.
+
+### Visual tests
+
+`Skeleton.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+The emulated reduced-motion preference removes the shimmer, so the baselines
+show the static gray fill that the Penpot composition represents.
+
+| Screenshot         | Props                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `skeleton-default` | One full-width Skeleton with the default height in a 320px-wide parent.                                              |
+| `skeleton-fixed`   | `width={160}` and `height={16}`.                                                                                     |
+| `skeleton-lines`   | Three full-width Skeletons with widths `100%`, `80%`, and `60%`, each at the default height, in a 320px-wide parent. |
+| `skeleton-card`    | A Card containing a fixed-width heading Skeleton and two body-line Skeletons, in a 280px-wide parent.                |
+
+## Acceptance criteria
+
+- Skeleton is a native `span` root with `aria-hidden="true"`, no role, no
+  accessible name, no focusability, no tab stop, and no keyboard behavior.
+- Skeleton is decorative and must be paired with a separate accessible loading
+  announcement; it is never the only loading cue.
+- The public props are exactly `height`, `width`, `fullWidth`, and `className`.
+  Skeleton accepts no children and forwards only `className`.
+- `height` and `width` accept a number (pixels) or a CSS length string.
+- When `height` is omitted, the block height is the `skeleton.height` token, one
+  content line derived from Typography's content line-height role. It is fixed,
+  not fluid, and Skeleton consumes no typography token at runtime.
+- When `width` is omitted, the block is full width. When `width` is provided, it
+  is inline-block at that width and `fullWidth` must be omitted.
+- `fullWidth` defaults to `true` and is only valid without `width`.
+  `fullWidth={false}` without `width` is a TypeScript error and throws a runtime
+  `TypeError`. Passing `fullWidth` with `width` is also a TypeScript error and
+  throws a runtime `TypeError`.
+- The block uses component tokens for its gray fill, shimmer highlight, compact
+  radius, default height, and continuous shimmer motion, all derived from
+  existing semantic or primitive tokens.
+- The shimmer speed is fixed and not customizable. Reduced motion removes the
+  shimmer and animation while keeping the static fill and size.
+- Forced-colors mode keeps a visible system-color block with no shimmer.
+- The component has no form participation, interaction, state, or motion prop.
+- Storybook, accessibility checks, unit tests, type checks, and visual tests
+  cover every required example and check above.
+
+## Workflow status
+
+- Specification: approved by the user on 2026-11-09.
+- Decisions: Skeleton is not based on React Aria; shimmer sweep; `fullWidth`
+  cannot be passed with `width`, and `fullWidth={false}` without `width` is also
+  a TypeScript and runtime error; default height is the Typography content
+  line-height token; the Penpot composition is static.
+- Component tokens: approved on 2026-11-09, then updated on 2026-11-10 to use
+  `colors.surface.placeholder` for `skeleton.background` and re-approved.
+- Shared token: `colors.surface.placeholder` was added on 2026-11-10, resolving
+  to light `colors.gray.300` and dark `colors.gray.600`. The shared focus-ring
+  check passes for it.
+- Penpot token synchronization: completed on 2026-11-09 and re-synced on
+  2026-11-10. Four representable Skeleton tokens were synchronized, the three
+  motion tokens remain Penpot exclusions, light and dark resolution passed, and
+  the light theme was restored.
+- Penpot composition: approved on 2026-11-09 and re-approved on 2026-11-10 with
+  the new placeholder fill. The `Skeleton` page has a 320 x 24 main component
+  and a 160 x 16 linked instance; fill, radius, and default height are
+  token-bound, with no shimmer or animation.
+- React implementation: completed on 2026-11-10. The dark loading Card baseline
+  now shows the placeholders, and lint, styles, format, unit, Storybook, visual,
+  typecheck, build, and package checks pass.
+- Independent validation: round 1 FAIL on V-001 (full-width Skeleton collapsed
+  in a flex-row parent; four advisory findings). The fix round is complete.
+  Round 2 PASS with zero blocking findings and one advisory: a pre-existing
+  untracked package tarball at the repository root.
+- Design token set restyle (2026-12-07): the neutral palette replaced the gray
+  one, so the fill and highlight resolve to the neutral values above, and
+  `skeleton.radius` moved from `radius.4` to `radius.interactive.md` (6px). The
+  ratios above were measured again on the new palette.
+- Manual Storybook check: pending.
+- Commit: not created; awaits the manual Storybook confirmation.

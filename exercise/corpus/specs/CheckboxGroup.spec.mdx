@@ -1,0 +1,243 @@
+# CheckboxGroup
+
+## Component classification
+
+- Participates in HTML forms: **yes**
+- Storybook title: `Components/Form/Checkbox/CheckboxGroup`
+
+## Implementation foundation
+
+Compose React Aria Components `CheckboxGroup`, `Label`, and `Text`, with the
+existing design-system `Checkbox` items, `FieldError`, and `Typography`. React
+Aria Components owns group selection, form, validation, labeling, and keyboard behavior; do
+not recreate those interactions.
+
+## Purpose
+
+A CheckboxGroup allows a user to select one or more options from a related set.
+
+Use a CheckboxGroup when several Checkbox values belong to the same question or
+form field. Use independent Checkboxes when the options are not related. Use a
+RadioGroup when the user may select only one option.
+
+## Anatomy
+
+- Group: implemented with React Aria Components `CheckboxGroup` and exposes its
+  orientation through `data-orientation`
+- Optional visible label: implemented with React Aria Components `Label`, with
+  its text rendered by Typography
+- Checkbox items: the existing Checkbox component, each with a unique `value`
+- Optional description: implemented with React Aria Components `Text` using the
+  `description` slot, with its text rendered by Typography
+- Optional error message: implemented with the design-system `FieldError`, which
+  wraps the custom or default validation message in Typography using
+  `variant="content"`, `size="sm"`, and `textColor="error"`
+
+The group passes `errorMessage` directly as FieldError children. When omitted,
+FieldError uses React Aria's default validation message. `CheckboxGroup` owns
+the selected-value array, group disabled and read-only state, validation, form
+behavior, labeling, and relationships to description and error content. Each
+Checkbox owns its individual interaction and visual state.
+
+## Variants and sizes
+
+CheckboxGroup has two orientation variants:
+
+- `vertical`: arranges Checkbox items along the block axis. This is the default.
+- `horizontal`: arranges Checkbox items along the inline axis.
+
+The selected orientation is exposed on the group root through
+`data-orientation="vertical"` or `data-orientation="horizontal"`.
+
+CheckboxGroup has no sizes. Orientation defines only the arrangement axis; it
+does not prescribe spacing, alignment, wrapping, or other visual styling.
+Library consumers style those properties for their usage.
+
+### Label and description text
+
+The label and description use the fixed Typography mapping below. Both pass
+`scale="ui"` explicitly, so their size does not vary with the viewport;
+Typography's default `fluid` scale must not be used. The error message keeps
+the shared FieldError presentation (`content`, `sm`, `ui`, `error`).
+
+| Part        | Typography variant | Typography size | `textColor`                         |
+| ----------- | ------------------ | --------------- | ----------------------------------- |
+| Label       | `content`          | `md`            | `primary`; `subtle` when disabled   |
+| Description | `content`          | `sm`            | `secondary`; `subtle` when disabled |
+
+The colors follow the group's disabled state, which React Aria Components
+exposes to the group's render props. Read-only keeps the default colors.
+Invalid state does not recolor the label or the description: the error message
+carries it, as in Checkbox and Switch.
+
+The label, the items, the description, and the error message each start on a
+new line, in that order, so an error message is shown below the description
+rather than beside it. Component CSS makes the description and the error
+message block-level for this; it adds no spacing.
+
+## States
+
+- default
+- disabled
+- read-only
+- required
+- invalid
+
+The selected state belongs to each Checkbox and is represented collectively by
+the group's `value` array. Disabled and read-only state set on the group applies
+to every Checkbox in the group.
+
+## Behavior
+
+- Allows zero or more Checkbox values to be selected unless validation requires
+  a selection.
+- Supports controlled selection with `value` and `onChange`.
+- Supports uncontrolled selection with `defaultValue`.
+- Calls `onChange` with the complete array of selected Checkbox values.
+- Each Checkbox in the group must have a unique, non-empty string `value`.
+- A group-level `isRequired` requires at least one Checkbox to be selected.
+- Group-level `isDisabled` prevents selection changes and disables every item.
+- Group-level `isReadOnly` prevents selection changes without disabling the
+  items.
+- `name` submits each selected Checkbox value through its native input.
+- Uses React Aria Components for group state, validation, form integration,
+  labeling, and interaction. These behaviors must not be recreated with
+  handwritten event handlers.
+- `orientation` selects the arrangement axis and corresponding
+  `data-orientation` value without changing selection or keyboard behavior.
+
+## Accessibility
+
+- Every CheckboxGroup must have an accessible name.
+- Prefer a visible `label`. If no visible label is rendered, the consumer must
+  provide `aria-label` or `aria-labelledby`.
+- The group label, description, and error message must be associated through
+  the relationships provided by React Aria Components.
+- Keyboard focus moves to each enabled Checkbox using Tab according to document
+  order. Space toggles the focused Checkbox.
+- Disabled and read-only behavior must be exposed accessibly and must not be
+  conveyed by visual styling alone.
+- Invalid state and error content must be exposed to assistive technologies.
+
+## Content guidelines
+
+- Use a short group label that states the question or category shared by all
+  options.
+- Use concise Checkbox labels that are distinct within the group.
+- Use the description for guidance that applies to the entire group.
+- Use the error message to explain how to resolve an invalid selection.
+
+## Public API
+
+The component composes React Aria Components `CheckboxGroup`, `Label`, `Text`,
+and `FieldError`, and renders the label and description text with Typography.
+Unchanged group props are inherited from the installed
+`react-aria-components@1.22.1` `CheckboxGroupProps` type via
+`Omit<CheckboxGroupProps, 'children' | 'aria-label' | 'aria-labelledby'>`.
+The wrapper replaces `children` and the accessible-name combination, and adds
+its visible label, description, error message, and orientation adapters.
+Other forwarded props, including selection, validation, form, class, style,
+focus, events, DOM, and ARIA props, keep their upstream types. They are not
+redeclared or enumerated below.
+
+| Prop              | Type                                                         | Default    | Description                                                      |
+| ----------------- | ------------------------------------------------------------ | ---------- | ---------------------------------------------------------------- |
+| `children`        | `ReactNode`                                                  | none       | Required Checkbox items rendered in the group.                   |
+| `label`           | `ReactNode`                                                  | none       | Optional visible group label.                                    |
+| `description`     | `ReactNode`                                                  | none       | Optional guidance associated with the group.                     |
+| `errorMessage`    | `ReactNode \| ((validation: ValidationResult) => ReactNode)` | none       | Optional group validation message.                               |
+| `orientation`     | `vertical \| horizontal`                                     | `vertical` | Selects the Checkbox item arrangement axis.                      |
+| `aria-label`      | `string`                                                     | none       | Required when no visible label or `aria-labelledby` is supplied. |
+| `aria-labelledby` | `string`                                                     | none       | Required when no visible label or `aria-label` is supplied.      |
+
+Provide a visible label or at least one accessible-name prop. The name
+attributes retain their React Aria types and are constrained by the wrapper's
+label union.
+
+## Token contract
+
+CheckboxGroup defines no component tokens. Its label and description take their
+type and color from Typography, through the `variant`, `size`, `scale`, and
+`textColor` values in the mapping above. Orientation determines whether the
+items are arranged vertically or horizontally, but spacing, alignment,
+wrapping, and other visual styling depend on the consumer's usage. Styling
+supplied by a consumer must not replace or interfere with React Aria Components
+behavior, semantics, state attributes, or accessible relationships.
+
+The Checkbox items retain their own Checkbox token contract.
+
+## Required examples
+
+- Uncontrolled group with a visible label
+- Controlled group showing the selected values
+- Group with description text
+- Required group with an error message
+- Disabled group
+- Read-only group
+- Group without a visible label and with an accessible name
+- Vertical orientation
+- Horizontal orientation
+
+## Required tests
+
+- Accessibility checks for every story.
+- A visible label provides the group accessible name.
+- `aria-label` or `aria-labelledby` names a group without a visible label.
+- Space toggles a focused Checkbox and updates the group's selected values.
+- Tab visits enabled Checkbox items in document order.
+- Controlled and uncontrolled value arrays work.
+- `onChange` receives the complete selected-value array.
+- Disabled and read-only groups prevent selection changes.
+- A required group with no selection is invalid according to the selected
+  validation behavior.
+- Description and error content are associated with the group; error content
+  uses the shared FieldError Typography presentation.
+- The visible label renders Typography `content` `md` on the `ui` scale with the
+  `primary` text color, and `subtle` when the group is disabled.
+- The description renders Typography `content` `sm` on the `ui` scale with the
+  `secondary` text color, and `subtle` when the group is disabled.
+- The description and the error message are block-level, and the error message
+  starts below the description.
+- `name` and `form` support native form submission.
+- Omitting `orientation` produces the same arrangement and
+  `data-orientation` value as `orientation="vertical"`.
+- Each orientation arranges the Checkbox items along the documented axis and
+  exposes the matching `data-orientation` value.
+- Consumer `className` and `style` values are forwarded to the group root.
+
+### Visual tests
+
+`CheckboxGroup.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+All cases render a visible `label`, a `description`, three Checkbox items, and
+one item selected.
+
+| Screenshot                  | Props                                                            |
+| --------------------------- | ---------------------------------------------------------------- |
+| `checkbox-group-vertical`   | `orientation="vertical"`.                                        |
+| `checkbox-group-horizontal` | `orientation="horizontal"`.                                      |
+| `checkbox-group-disabled`   | `isDisabled`.                                                    |
+| `checkbox-group-invalid`    | `isInvalid` with an `errorMessage`, shown below the description. |
+
+## Acceptance criteria
+
+- The implementation composes React Aria Components `CheckboxGroup`, `Label`,
+  `Text`, and `FieldError`, and renders the label and description text with
+  Typography on the `ui` scale.
+- The existing Checkbox component works as a group item and supplies its value
+  through React Aria Components context.
+- React Aria Components owns selection, validation, form, labeling, keyboard,
+  and pointer behavior.
+- The component exposes exactly the `vertical` and `horizontal` orientation
+  variants, with `vertical` as the default, and exposes no size API.
+- Orientation changes only the Checkbox item arrangement axis; it does not
+  change selection, keyboard, validation, or form behavior.
+- CheckboxGroup introduces no design tokens or raw design values; any
+  component-owned CSS is limited to the structural orientation axis and to
+  placing the description and error message on their own lines.
+- Consumers can style and arrange the group without changing its semantic or
+  interactive behavior.
+- All documented keyboard behavior and accessibility relationships are tested.

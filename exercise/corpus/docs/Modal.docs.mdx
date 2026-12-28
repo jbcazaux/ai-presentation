@@ -1,0 +1,217 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as ModalStories from './Modal.stories'
+
+<Meta of={ModalStories} />
+
+## Purpose and usage
+
+Modal presents a focused task above the application. React Aria contains focus,
+blocks outside interaction and scrolling, and restores focus on close. Give every
+Dialog a meaningful accessible name and a reachable completion or close action.
+Callers compose all content; the family adds no header, footer, or close icon.
+
+## Basic usage
+
+Place the pressable Button and Modal inside DialogTrigger. The default backdrop
+retains the dialog on click; Escape and the explicit action close it.
+
+```tsx
+import { useId } from 'react'
+import { Button, Modal, Typography } from '@jbcazaux/robe-ui'
+
+const TriggeredModal = () => {
+  const titleId = useId()
+  const descriptionId = useId()
+
+  return (
+    <Modal.DialogTrigger>
+      <Button>Read notice</Button>
+      <Modal>
+        <Modal.Dialog
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+        >
+          {({ close }) => (
+            <>
+              <Typography elementType="h2" variant="title" id={titleId}>
+                Notice
+              </Typography>
+              <Typography elementType="p" id={descriptionId}>
+                Review this information before continuing.
+              </Typography>
+              <Button type="button" onPress={close}>
+                Close
+              </Button>
+            </>
+          )}
+        </Modal.Dialog>
+      </Modal>
+    </Modal.DialogTrigger>
+  )
+}
+```
+
+<Canvas of={ModalStories.Triggered} />
+
+## Advanced usage
+
+### Open from a Menu action
+
+Keep the controlled Modal outside the Menu tree so the Menu can unmount after
+activation. The surviving Actions trigger receives focus after closure. Supply
+`isOpen` and `onOpenChange` together; requests close the dialog when application
+state updates. With DialogTrigger, put that state on DialogTrigger instead.
+
+```tsx
+import { useId, useState } from 'react'
+import { Button, Menu, Modal, Typography } from '@jbcazaux/robe-ui'
+
+const MenuControlledModal = () => {
+  const [isOpen, setOpen] = useState(false)
+  const titleId = useId()
+  const descriptionId = useId()
+
+  return (
+    <>
+      <Menu.Trigger>
+        <Button>Actions</Button>
+        <Menu aria-label="Actions">
+          <Menu.Item
+            id="open-notice"
+            label="Open notice"
+            onAction={() => setOpen(true)}
+          />
+        </Menu>
+      </Menu.Trigger>
+      <Modal isDismissable isOpen={isOpen} onOpenChange={setOpen}>
+        <Modal.Dialog
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+        >
+          {({ close }) => (
+            <>
+              <Typography elementType="h2" variant="title" id={titleId}>
+                Notice
+              </Typography>
+              <Typography elementType="p" id={descriptionId}>
+                Click outside, press Escape, or use Close to dismiss this
+                notice.
+              </Typography>
+              <Button type="button" onPress={close}>
+                Close
+              </Button>
+            </>
+          )}
+        </Modal.Dialog>
+      </Modal>
+    </>
+  )
+}
+```
+
+<Canvas of={ModalStories.MenuControlled} />
+
+### Backdrop ownership and content
+
+Standalone Modal creates its styled backdrop automatically. To customize its
+ref, classes, DOM events, or motion callbacks, use one Modal.Overlay around one
+Modal. Put dismissal, open state, external animation hints and portal destination
+on Overlay. Modal's ref, class and events target the panel; Overlay's target the
+backdrop. Function children and classes retain React Aria state. Dialog accepts
+function children receiving `close`, and a string class.
+
+<Canvas of={ModalStories.ExplicitOverlay} />
+
+Use a visible Typography heading with explicit labeling IDs, or React Aria
+`Heading slot="title"` containing Typography. A compatible `Button slot="close"`
+closes the dialog. Alert dialogs need a concise description; React Aria
+`Text slot="description"` supplies it automatically for `alertdialog`. Ordinary
+dialogs use an explicit `aria-describedby` when needed.
+
+<Canvas of={ModalStories.TitleSlotAndAlert} />
+
+Long content scrolls as one region within the available viewport. Keep actions
+in DOM reading order and provide containment for large custom content. Content
+Typography uses fluid scaling; composed controls supply their own UI scale.
+Use primary or secondary text on the panel; subtle normal text does not have
+sufficient contrast on the dark elevated surface. Closing unmounts content;
+keep persistent form values in application state. Close actions inside forms
+should use `type="button"`.
+
+<Canvas of={ModalStories.LongContent} />
+
+### External animations and portals
+
+`onEnter` and `onExit` receive their own host element and can return a completion
+promise. Overlay callbacks target the backdrop; Modal callbacks target the
+panel. React Aria waits for exit completion before unmounting. Settle promises
+when animation is canceled, and return immediately under reduced motion.
+The built-in fades already honor the reduced-motion preference.
+
+```tsx
+import { Button, Modal, Typography } from '@jbcazaux/robe-ui'
+
+const animateEntry = (element: HTMLElement) => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return
+  }
+  return element
+    .animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 })
+    .finished.then(
+      () => undefined,
+      () => undefined,
+    )
+}
+
+const AnimatedModal = () => (
+  <Modal.DialogTrigger>
+    <Button>Review</Button>
+    <Modal.Overlay onEnter={animateEntry}>
+      <Modal>
+        <Modal.Dialog aria-label="Review">
+          <Typography elementType="p">Review the current selection.</Typography>
+          <Button type="button" slot="close">
+            Done
+          </Button>
+        </Modal.Dialog>
+      </Modal>
+    </Modal.Overlay>
+  </Modal.DialogTrigger>
+)
+```
+
+The default portal destination is `document.body`. For integration into a custom
+host, a parent `UNSAFE_PortalProvider` from `react-aria/PortalProvider` can supply
+`getContainer={() => container}`. The accepted deprecated
+`UNSTABLE_portalContainer={container}` on the owning Modal or Overlay also works.
+Choose a stable host and verify focus, outside hiding, layering and scroll lock
+in the target application: React Aria documents destination-dependent behavior.
+Portal ancestry determines CSS inheritance and form ownership; arrange theme
+attributes and forms in that ancestry. `Modal.Dialog isEntering` can defer initial
+section focus while an external entry is pending; eventually set it false.
+
+```tsx
+import { UNSAFE_PortalProvider } from 'react-aria/PortalProvider'
+import { Button, Modal, Typography } from '@jbcazaux/robe-ui'
+
+const PortalModal = ({ container }: { container: HTMLElement }) => (
+  <UNSAFE_PortalProvider getContainer={() => container}>
+    <Modal.DialogTrigger>
+      <Button>Review</Button>
+      <Modal>
+        <Modal.Dialog aria-label="Review">
+          <Typography elementType="p">Review the current selection.</Typography>
+          <Button type="button" slot="close">
+            Done
+          </Button>
+        </Modal.Dialog>
+      </Modal>
+    </Modal.DialogTrigger>
+  </UNSAFE_PortalProvider>
+)
+```
+
+For a nested dialog, give the nested DialogTrigger its own explicit Overlay
+containing a Modal. This establishes an independent backdrop and state owner
+within the parent composition.

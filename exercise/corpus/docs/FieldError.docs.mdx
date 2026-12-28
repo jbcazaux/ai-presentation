@@ -1,0 +1,64 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as FieldErrorStories from './FieldError.stories'
+
+<Meta of={FieldErrorStories} />
+
+# FieldError
+
+## Purpose and usage
+
+FieldError displays a form field's validation message. Render it inside a
+React Aria Components field so the field can provide validation state and
+associate the message with its control. It is not a standalone error message
+or form-level summary.
+
+## Basic usage
+
+The containing field controls when FieldError appears and supplies the
+accessible relationship to the input.
+
+```tsx
+import { Input, Label, TextField as AriaTextField } from 'react-aria-components'
+
+import { FieldError } from '@jbcazaux/robe-ui'
+
+export function EmailField() {
+  return (
+    <AriaTextField isInvalid validationBehavior="aria">
+      <Label>Email</Label>
+      <Input />
+      <FieldError>Enter a valid email address.</FieldError>
+    </AriaTextField>
+  )
+}
+```
+
+<Canvas of={FieldErrorStories.CustomMessage} />
+
+## Advanced usage
+
+A render function can choose the message based on the validation result from
+the containing field.
+
+```tsx
+import { Input, Label, TextField as AriaTextField } from 'react-aria-components'
+
+import { FieldError } from '@jbcazaux/robe-ui'
+
+export function EmailFieldWithSpecificErrors() {
+  return (
+    <AriaTextField isInvalid validationBehavior="aria">
+      <Label>Email</Label>
+      <Input />
+      <FieldError>
+        {({ validationDetails }) =>
+          validationDetails.valueMissing
+            ? 'Enter an email address.'
+            : 'The email address is invalid.'
+        }
+      </FieldError>
+    </AriaTextField>
+  )
+}
+```

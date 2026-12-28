@@ -1,0 +1,406 @@
+# CloseButton
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/CloseButton`
+
+## Purpose
+
+CloseButton is the shared control that closes, dismisses, or removes the
+surface or item that contains it, such as a Toast, a Dialog, a Tag, or a
+dismissible Alert. It is a thin wrapper over the design-system
+[Button](../Button/Button.spec.mdx) that fixes the presentation to a
+low-emphasis, small, icon-only control with the shared `CloseIcon`.
+
+It gives consumers one icon, variant, and size for every close, dismiss, and
+remove control, and one place to change if the close pattern evolves.
+
+CloseButton does not decide what is closed and does not decide what it is
+called. The consumer owns the state of the thing being closed, supplies the
+press handler (or receives it from a React Aria Components slot context), and
+supplies the accessible name. CloseButton has no built-in label.
+
+Use Button instead when the action is not a close, dismiss, or remove action or
+when it needs a visible label. Do not use CloseButton for navigation (use Link).
+
+## Implementation foundation
+
+Compose the design-system `Button` (which itself composes React Aria Components
+`Button`). CloseButton does not import React Aria Components directly for
+interaction and does not recreate press, focus, or keyboard behavior. The fixed
+rendering is equivalent to:
+
+```tsx
+<Button
+  variant="ghost"
+  size="small"
+  leadingIcon={<CloseIcon aria-label="" />}
+  {...{ 'aria-label', 'aria-labelledby', onPress, slot }}
+/>
+```
+
+Only the four public props are forwarded to Button. CloseButton never forwards
+any other prop.
+
+The icon is the shared `CloseIcon` from `src/components/icons`. Its type
+requires an `aria-label` string, and Button renders icons inside an
+`aria-hidden` wrapper, so CloseButton passes an empty `aria-label` to the icon.
+The icon is decorative; the Button's accessible name comes only from the label
+supplied by the consumer or its slot context.
+
+React Aria Components behavior this contract relies on:
+
+- Button accepts `aria-label`, `aria-labelledby`, `slot`, `isDisabled`, and
+  `onPress`. Icon-only buttons rely on `aria-label` or `aria-labelledby`.
+- A parent React Aria Components component can supply props to a descendant
+  Button through `ButtonContext` slots. What each slot supplies:
+
+  | Parent   | Slot     | Props supplied through the slot                                                                           |
+  | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
+  | Toast    | `close`  | `onPress` (dismisses the Toast) and a localized `aria-label`                                              |
+  | Dialog   | `close`  | `onPress` only; no label                                                                                  |
+  | TagGroup | `remove` | `onPress`, a localized `aria-label`, an `aria-labelledby` (button id and row id), `isDisabled`, and an id |
+
+  Toast and Dialog also provide a default (unnamed) slot with no props.
+
+- Props passed directly to a Button take precedence over props supplied by its
+  slot context, except that a prop passed as `undefined` does not override the
+  context value, event handlers such as `onPress` are chained (both run), and a
+  directly passed `false` does override a context `true`.
+- The design-system Button defaults its own `isDisabled` to `false` and always
+  passes it to React Aria Components Button. A directly passed `false` overrides
+  a context `true`, so an `isDisabled` supplied by a slot (TagGroup `remove`
+  does supply one) never reaches the rendered control. CloseButton therefore
+  does not rely on a slot to disable it; see Disabled consumers.
+- `aria-labelledby` takes precedence over `aria-label` when both are present on
+  the rendered button. A `remove` slot that supplies `aria-labelledby` therefore
+  names the control regardless of a directly passed `aria-label`.
+
+## Anatomy
+
+- CloseButton root: the design-system Button, `ghost` variant, `small` size.
+- Close icon: the shared `CloseIcon`, in Button's leading icon slot, decorative.
+
+CloseButton has no visible text label. It has no trailing icon.
+
+## Variants, sizes, and states
+
+- Variant: fixed to Button `ghost`. Not configurable.
+- Size: fixed to Button `small`. Not configurable.
+- `className` is not exposed; consumers cannot restyle CloseButton.
+- States are Button's enabled states for `ghost`: default, hovered, pressed, and
+  focus-visible. CloseButton has **no disabled state**: it adds no states of its
+  own, exposes no `isDisabled` prop, and a slot cannot disable it. All state
+  styling, including the translucent hover and pressed overlay, the focus ring,
+  and forced-colors behavior, is owned by Button and is specified in the Button
+  specification.
+- Content color: the icon uses `currentColor` inherited from the surrounding
+  context (Button `ghost` behavior), so it follows the text color of a colored
+  Toast or Alert.
+
+## Behavior
+
+- Activates with pointer input and with the keyboard behavior of React Aria
+  Components Button (Enter and Space), through Button.
+- Calls the supplied `onPress` when activated. When rendered inside a React Aria
+  Components slot context, it also receives the context's `onPress` through the
+  forwarded `slot` prop; handlers passed directly and handlers from the context
+  both run.
+- CloseButton does not own the open/closed state of its consumer, does not
+  remove itself or its parent from the DOM, and does not move focus. Focus
+  handling after the surface closes belongs to the consumer or to the React Aria
+  component that owns it (for example, Toast moves focus to the next Toast or
+  restores it to its prior location).
+- Its `type` is Button's default, `button`. CloseButton never submits a form. It
+  exposes no `form`, `name`, `value`, or `type` prop.
+- It has no loading or pending state.
+- CloseButton has no built-in or default accessible name and performs no
+  localization. The accessible name always comes from the `aria-label` or
+  `aria-labelledby` the consumer passes, even when a `slot` is passed.
+
+### Disabled consumers
+
+CloseButton exposes no disabled state. A consuming component that is disabled
+**must not render CloseButton**; it omits the control instead of rendering a
+disabled one. A consumer must not try to disable CloseButton through a slot, a
+prop, or CSS. Button's always-passed `isDisabled={false}` overrides any
+`isDisabled` a slot supplies (for example TagGroup `remove`). How a disabled
+consumer behaves otherwise (for example whether a disabled Tag remains visible)
+belongs to that consumer's own specification.
+
+## Accessibility
+
+- CloseButton renders a native `button` through React Aria Components Button
+  with role `button`. It is always focusable and in the tab order while it is
+  rendered; a consumer that must not allow closing does not render it.
+- It must always have an accessible name. The name describes the action and its
+  target (for example "Close dialog", "Dismiss notification", or "Remove tag
+  Design"), not the icon ("X" or "Close icon"). The icon is `aria-hidden` and
+  never contributes to the name. CloseButton does not supply the name; see the
+  type contract in Public API.
+- Keyboard: Tab and Shift+Tab move focus to and from the control; Enter and
+  Space activate it. CloseButton adds no other keys. Escape-to-dismiss, where it
+  applies, belongs to the consumer (for example Dialog), not to CloseButton.
+- Focus: Button's focus-visible treatment applies and must remain clearly
+  visible on the transparent `ghost` container against Toast and Alert level
+  surfaces in both themes.
+- Screen reader: exposed as a named button with no state. It is never exposed
+  as disabled.
+- Color is not the only indication of the control: the close glyph is its own
+  shape.
+- Contrast: the icon takes the surrounding color and is essential non-text
+  content. Its contrast must reach 3:1 against every consumer surface (Toast and
+  Alert level surfaces, and any Dialog or Tag surface) in the default and
+  focus-visible states, in the light and dark themes. The surrounding context
+  supplies the color and is responsible for it. Hovered and pressed states may
+  fall below 4.5:1, as Button already accepts for an inherited `ghost`; this
+  exception does not apply to the default and focus-visible states.
+- Forced-colors mode: inherited from Button `ghost` (system colors, visible
+  focus indication, border or outline on hover and press).
+- Pointer target size: WCAG 2.2 AA target-size minimum (SC 2.5.8, 24 by 24 CSS
+  pixels). The icon-only `small` Button is `button.small.height` =
+  `dimensions.xl` = 32px tall and `button.small.icon.width` +
+  2 × `button.small.padding-inline` = 16 + 2 × 8 = 32px wide, with
+  `box-sizing: border-box`, so it meets the minimum. If Button geometry changes
+  and the minimum fails, raise a Button change; do not work around it in
+  CloseButton.
+- Motion: CloseButton adds no animation or motion of its own, so it has no
+  `prefers-reduced-motion` behavior. Any Button state transition follows
+  Button's specification.
+
+## Content guidelines
+
+- The label names the action and, where useful, its target, in the user's
+  language: "Close", "Dismiss notification", "Close dialog", "Remove tag".
+- The consumer owns the wording and its localization. CloseButton ships no
+  string.
+- Prefer a specific label. A generic "Close" is acceptable only when the
+  surrounding context makes the target obvious.
+- Do not put visible text in CloseButton; use Button for a close action that
+  needs a visible label.
+
+## Public API
+
+CloseButton selects `onPress`, `slot`, `aria-label`, and `aria-labelledby` from
+the design-system `ButtonProps` type with `Pick`. `ButtonProps` inherits its
+unchanged React Aria Components properties from the installed
+`react-aria-components@1.22.1` `ButtonProps` type. CloseButton exposes no other
+Button or React Aria property. The accessible-name union narrows the two
+inherited name properties so at least one must be supplied.
+
+| Prop              | Type     | Default | Description                                                                                                                                                                                                                                                                                          |
+| ----------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aria-label`      | `string` | none    | Accessible name of the control, in the consumer's language. There is no built-in default. Required at the type level unless `aria-labelledby` is provided, whether or not `slot` is passed (see the type contract below). A value passed directly overrides a slot-context `aria-label`.             |
+| `aria-labelledby` | `string` | none    | References the element that names the control (for example a Dialog title). It is the alternative to `aria-label`; one of the two is required at the type level on the same terms, whether or not `slot` is passed. Takes precedence over `aria-label` in the rendered button when both are present. |
+
+CloseButton does not accept `variant`, `size`, `children`, `className`,
+`leadingIcon`, `trailingIcon`, `isDisabled`, `isPending`, form properties, or any
+other Button property. It exposes no color prop, so `ContentColor` does not
+apply.
+
+### Accessible-name type contract
+
+The props type always requires at least one of `aria-label` or
+`aria-labelledby` (the same shape as Button's icon-only requirement), including
+when `slot` is passed. Omitting both is a type error with or without a `slot`.
+There is no slot-related exception.
+
+Rationale: React Aria slot contexts supply a label for some slots only (Toast
+`close` and TagGroup `remove` do; Dialog `close` does not), and Toast and Dialog
+share the slot name `close`, so the `slot` value cannot tell the type system
+whether a label will be supplied. Always requiring the name leaves no hole in the
+guarantee and means CloseButton hard-codes no React Aria slot names. `slot` is
+typed as `string | null`, not as a union of known slot names.
+
+Consequences for consumers: Toast `close`, Tag `remove`, and Dialog `close`
+usages must each pass `aria-label` or `aria-labelledby`. A directly passed
+`aria-label` overrides a slot-context `aria-label`. A `remove` slot's own
+`aria-labelledby` still wins over a directly passed `aria-label` in the rendered
+button; a Tag that needs to change the exposed name passes `aria-labelledby`,
+which overrides the context value.
+
+### Ref
+
+CloseButton declares no `ref` in its public type and does not guarantee a typed
+forwarded `ref`, matching Button, which also declares none.
+
+## Consumer integration contract
+
+Common to all consumers:
+
+- Render CloseButton in place of a hand-built icon-only ghost `Button` with
+  `CloseIcon`. Do not recompose Button, `variant="ghost"`, `size="small"`, or
+  `CloseIcon` in the consumer.
+- The consumer positions CloseButton inside its own layout. CloseButton sets no
+  margin, position, or alignment; the consumer supplies layout, spacing, and any
+  gap token (for example Toast's `content-close-gap`).
+- The consumer provides the press behavior, directly through `onPress` or
+  through a React Aria Components slot, and always provides the accessible name
+  (`aria-label` or `aria-labelledby`), even when a slot is used.
+- A disabled consumer does not render CloseButton. Consumers never render a
+  disabled CloseButton.
+- CloseButton inherits the consumer's text color for its icon. The consumer must
+  ensure that color has at least 3:1 contrast against the consumer's surface.
+- Consumers do not override CloseButton's icon, size, or variant with CSS.
+
+### Toast
+
+- Toast renders `<CloseButton slot="close" aria-label={closeLabel} />` as a
+  sibling after `ToastContent`, so the title and description are announced
+  first.
+- The `close` slot supplies the dismissal `onPress` and a localized
+  `aria-label`; Toast passes its own `aria-label`, which overrides the slot's
+  label. Toast owns that wording and its localization.
+- A Toast that cannot be dismissed does not render CloseButton.
+- The Toast's level color reaches the icon through inherited `currentColor`, so
+  the Toast container must set `color` to the level content color.
+
+### Alert
+
+Alert is non-interactive and has no close control. A dismissible Alert would
+need a revision of the Alert specification. If one is added:
+
+- Alert is not a React Aria Components component, so no slot context supplies a
+  name or press handler. Alert must pass `onPress` and the accessible name
+  explicitly.
+- A dismissible Alert that is not currently dismissible does not render
+  CloseButton.
+- CloseButton must not be recolored by Alert CSS; the inherited `color` is the
+  only mechanism.
+- Contrast of the inherited icon against each of the four level surfaces must be
+  checked in light and dark.
+
+### Dialog
+
+- Use `<CloseButton slot="close" />` inside the React Aria Components Dialog.
+  The slot supplies the `onPress` that closes the dialog and supplies no label,
+  so the Dialog consumer must pass `aria-label` (for example "Close dialog") or
+  `aria-labelledby`.
+- A Dialog that must not be closed by the user does not render CloseButton.
+
+### Tag
+
+- Use `<CloseButton slot="remove" />` inside the React Aria Components TagGroup
+  Tag when removal is allowed. The slot supplies `onPress`, a localized
+  `aria-label`, an `aria-labelledby` that names the control from the tag row,
+  `isDisabled`, and an id. The Tag must still pass `aria-label` or
+  `aria-labelledby`. Because the slot's `aria-labelledby` wins over any
+  `aria-label`, a label passed directly would not change the exposed name; the
+  Tag passes `aria-labelledby` to change it.
+- A disabled Tag must not render CloseButton, because the slot's `isDisabled`
+  does not reach it.
+
+## Token contract
+
+CloseButton introduces **no component tokens**. The Button `ghost` and `small`
+tokens apply:
+
+| Role                                      | Token (CSS custom property)                                                                        |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Container background (default)            | `button.ghost.background.default` (`--button-ghost-background-default`)                            |
+| Hover and pressed overlay                 | `button.ghost.background.hover`, `button.ghost.background.pressed`                                 |
+| Focus ring color, width, and offset       | shared: `colors.focus.ring`, `focus.ring.width`, `focus.ring.offset`                               |
+| Resting border width                      | `button.border-width` (`--button-border-width`)                                                    |
+| Height, inline padding, radius            | `button.small.height`, `button.small.padding-inline`, `button.small.radius`                        |
+| Icon size                                 | `button.small.icon.width`, `button.small.icon.height`                                              |
+| Icon color                                | none: inherited `currentColor` from the consumer                                                   |
+| Typography, spacing to siblings, position | none: CloseButton renders no text and sets no layout                                               |
+| Disabled content color                    | `button.ghost.content.disabled` exists on Button but is unreachable: CloseButton is never disabled |
+
+Border: none visible, except Button's forced-colors hover and press behavior,
+which carries no token.
+
+Default and focus-visible icon contrast (3:1 non-text) against the existing
+level surfaces. The icon color is the consumer level content color on the level
+surface (`colors.content.<level>` on `colors.surface.<level>`); it does not
+change in focus-visible, so the default ratio also applies there. The shared
+focus ring is checked against the same surface:
+
+| Level       | Light icon / ring | Dark icon / ring |
+| ----------- | ----------------- | ---------------- |
+| error       | 5.30 / 5.49       | 5.28 / 5.56      |
+| warning     | 8.14 / 6.02       | 8.14 / 5.03      |
+| information | 5.49 / 5.49       | 5.74 / 5.74      |
+| success     | 4.57 / 6.10       | 6.49 / 5.05      |
+
+Hovered and pressed icon contrast is not required; it is lowest on light
+success pressed at 3.28. Any Dialog or Tag surface must be checked once its
+tokens exist.
+
+## Required examples
+
+- Default CloseButton with an explicit `aria-label`.
+- CloseButton named with `aria-labelledby`.
+- CloseButton inside a Toast `close` slot (shown within the Toast family
+  stories, not duplicated here).
+- CloseButton inside a React Aria Components Dialog `close` slot with an explicit
+  `aria-label`, and a TagGroup `remove` slot, if those components exist.
+- CloseButton on a colored surface, such as each Alert and Toast level surface,
+  as an illustration of inherited color.
+- Light theme, dark theme, and forced-colors mode.
+- Keyboard focus-visible state.
+
+## Required tests
+
+- Renders a native `button` with an accessible name, with the icon hidden from
+  the accessibility tree and having no accessible name of its own.
+- The rendered Button uses the `ghost` variant and `small` size, and the shared
+  `CloseIcon`.
+- `aria-label` and `aria-labelledby` each name the control. CloseButton ships no
+  default name (verified at the type level, not by a default).
+- A type-level check (for example `@ts-expect-error`) shows that omitting both
+  `aria-label` and `aria-labelledby` is a compile error, both without `slot` and
+  with `slot` set (for example `slot="close"` and `slot="remove"`). Passing
+  either prop with `slot` compiles.
+- CloseButton renders no disabled control: it has no `isDisabled` prop, and
+  inside a `ButtonContext` that supplies `isDisabled: true` the rendered button
+  is not disabled.
+- CloseButton exposes no `variant`, `size`, `children`, `className`, icon,
+  `isDisabled`, `isPending`, or form props (type-level check).
+- Inside a React Aria Components `ButtonContext` slot that supplies `onPress`,
+  CloseButton calls the context `onPress`, and a directly passed `onPress` also
+  runs.
+- Inside a slot that supplies `aria-label`, a directly passed `aria-label`
+  overrides it, and with none passed the context label is kept.
+- Pointer input calls `onPress` once. Enter and Space activate the focused
+  control and call `onPress` once.
+- The control is in the tab order and shows a visible focus indication.
+- Storybook accessibility checks pass for every story, including the
+  inherited-color contrast of the icon on each documented consumer surface in
+  light and dark.
+- Forced-colors mode remains usable (via Button).
+- The component uses no motion of its own.
+
+### Visual tests
+
+`CloseButton.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+| Screenshot                   | Props and state                              |
+| ---------------------------- | -------------------------------------------- |
+| `close-button-default`       | `aria-label` only.                           |
+| `close-button-focus-visible` | `aria-label` only, focused with the Tab key. |
+
+## Acceptance criteria
+
+- CloseButton is a non-form component titled `Components/CloseButton` at
+  `src/components/CloseButton`.
+- It composes the design-system Button with the `ghost` variant, `small` size,
+  and the shared `CloseIcon` in the leading icon slot, with no visible label.
+- Its public API is exactly `aria-label`, `aria-labelledby`, `onPress`, and
+  `slot`.
+- It has no built-in or default label, performs no localization, and the type
+  makes it impossible to omit the accessible name, with or without a `slot`.
+- It has no disabled state, and a disabled consuming component does not render
+  it.
+- The icon never contributes to the accessible name.
+- It forwards `onPress` and `slot` to Button, and slot-context props reach the
+  Button.
+- It adds no styling, tokens, or Typography beyond what Button supplies, and
+  declares no typed `ref`.
+- Default and focus-visible icon contrast reaches 3:1 on every consumer surface
+  in light and dark, and the pointer target is at least 24 by 24 CSS pixels.
+- Keyboard, focus, forced-colors, light, and dark behavior match Button `ghost`.

@@ -1,0 +1,53 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as SeparatorStories from './Separator.stories'
+
+<Meta of={SeparatorStories} />
+
+# Separator
+
+## Purpose and usage
+
+Separator creates a visible and semantic boundary between adjacent groups of
+content. Use it when the grouping is meaningful. Prefer spacing when a line
+would be purely decorative and communicate no additional structure.
+
+## Basic usage
+
+```tsx
+import { Separator, Typography } from '@jbcazaux/robe-ui'
+
+export function AccountSections() {
+  return (
+    <div>
+      <Typography elementType="p">Account details</Typography>
+      <Separator />
+      <Typography elementType="p">Contact preferences</Typography>
+    </div>
+  )
+}
+```
+
+<Canvas of={SeparatorStories.Playground} />
+
+## Advanced usage
+
+A vertical Separator fills the established height of its parent. A consumer
+class can constrain the major-axis length without changing its thickness,
+color, or semantics. Use `aria-hidden="true"` only when the line is decorative
+and does not communicate a meaningful content boundary.
+
+Set `lineColor="inherit"` to draw the line using its parent's computed text
+color. This is useful when the line should match a surrounding text treatment.
+
+```tsx
+import { Separator } from '@jbcazaux/robe-ui'
+
+export function DecorativeBoundary() {
+  return <Separator aria-hidden="true" className="short-divider" />
+}
+```
+
+<Canvas of={SeparatorStories.ConstrainedLengths} />
+
+<Canvas of={SeparatorStories.InheritColor} />

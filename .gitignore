@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env
+
+# Personal answers to the exercise
+my-answers/

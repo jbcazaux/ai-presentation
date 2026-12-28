@@ -1,0 +1,341 @@
+# TagGroup
+
+> Product contract resolved on 2026-11-23. Token values, Penpot composition,
+> and implementation follow their separate workflow gates.
+
+## Component classification
+
+- Participates in HTML forms: **no**. TagGroup has no `name`, `value`, native
+  input, or form submission contract.
+- Storybook title: `Components/TagGroup`. The TagGroup and Tag family shares
+  exactly one `TagGroup.stories.tsx` file and one `TagGroup.docs.mdx` file under
+  `src/components/TagGroup/`. The Tag specification declares the same title.
+
+## Purpose and implementation foundation
+
+TagGroup presents a named collection of Tags for keyboard navigation, optional
+selection, and optional removal. Compose React Aria Components `TagGroup`,
+`TagList`, `Tag`, `Label`, and `Text`, with the design-system Tag wrapping the
+React Aria Tag. Use React Aria's collection, selection, focus, and removal
+behavior; do not hand-build a grid or its keyboard interaction. The TagGroup
+wrapper renders the React Aria `TagList` internally. TagGroup does not offer
+navigation, item action, drag and drop, or form submission.
+
+The [React Aria TagGroup documentation](https://react-aria.adobe.com/TagGroup)
+describes the composition and collection behavior. The installed
+`react-aria-components@1.22.1` source in
+`node_modules/react-aria-components/dist/private/TagGroup.js` confirms that
+the group root, list, and Tag rows render `div` elements; `TagList` receives the
+grid properties, and the Tag row supplies a `remove` button slot. The installed
+`react-aria/dist/private/tag/useTagGroup.mjs` uses a horizontal keyboard
+delegate, including RTL direction, and gives the nonempty list `grid` semantics
+and the empty list `group` semantics. These verified primitive facts do not
+prescribe the visual layout.
+
+## Anatomy
+
+- Group root: React Aria `TagGroup`.
+- Optional visible group label: React Aria `Label`, rendered with Typography.
+  When omitted, `aria-label` or `aria-labelledby` is required.
+- Tag list: React Aria `TagList`, rendered internally and containing Tag items.
+- Optional description: React Aria `Text slot="description"`, rendered with
+  Typography.
+- Optional empty-state content: React Aria `TagList.renderEmptyState`.
+- Tag items: design-system `Tag`, described in `Tag.spec.mdx`.
+
+## Sizes, layout, and visual states
+
+- `size` accepts `small`, `medium`, and `large` and is inherited by every Tag
+  through context. An individual Tag has no size override.
+- `size` is required, following Chip's required size pattern; it has no
+  runtime default.
+- Lay out Tags in a wrapping inline flex row with a token-backed gap. Keep
+  document order and React Aria's horizontal keyboard direction, including
+  RTL. A Tag does not stretch to fill a row. The group does not clip Tag
+  content or focus rings.
+- The group itself has no color `type`; each Tag selects its own type.
+- `selectionMode` is `none` by default or `multiple` when requested. Single
+  selection is excluded because replacing a selected removable Tag would
+  silently unselect it. Selection and disabled appearance belong to Tag.
+  Empty, focused, and focus-visible list states remain accessible through
+  React Aria.
+
+## Behavior and state ownership
+
+- Every Tag has a stable unique `id`/key. Static children and dynamic `items`
+  with a render function use the React Aria collection API. The caller owns
+  dynamic collection updates after `onRemove`; React Aria calls the callback
+  but does not delete an item from application state.
+- `selectedKeys` plus `onSelectionChange` control selection;
+  `defaultSelectedKeys` initializes uncontrolled selection. React Aria uses a
+  `Set<Key>` or the sentinel `all` for the selection callback. Selection is
+  off when `selectionMode="none"`.
+- In a nonremovable group, React Aria's normal toggle behavior lets press or
+  Space select or unselect a Tag; no close button appears. In a removable group,
+  every selected Tag remains selected until removed. The wrapper must keep the
+  effective selection in controlled state and ignore selection changes that
+  would drop an existing selected key while it remains in the collection.
+  Newly selected keys still trigger `onSelectionChange`. Removing items clears
+  their selection. This wrapper rule must use React Aria's selection callback;
+  it must not replace its keyboard handlers, roles, or focus management.
+- A group-level `onRemove` enables React Aria removal for **every** enabled
+  Tag in that group. The installed `useTag.mjs` derives `allowsRemoving` from
+  the presence of `onRemove`; it has no per-item removal property. The remove
+  slot's close button sends a one-key `Set` to `onRemove`. Delete or Backspace
+  on a selected Tag sends the entire selected-key set; on an unselected Tag it
+  sends that Tag's key. A disabled Tag does not render a close button.
+- React Aria moves focus among Tags and provides Tab access to remove buttons.
+  When the last Tag is removed while focus is within the list, the installed
+  `useTagGroup.mjs` moves focus to the empty list container. Group changes are
+  announced through the primitive's focus-dependent live-region behavior.
+- The empty collection renders the supplied empty-state content when present.
+  An empty group still needs an accessible name. No placeholder text is
+  invented by the design system.
+- The group has no motion or transition, including under
+  `prefers-reduced-motion`.
+
+An enabled removable Tag is removed through React Aria's close-button slot or
+Delete/Backspace shortcut, whether or not it is selected. A selected removable
+Tag cannot be unselected by pressing its row, Space, or Escape. When several
+Tags are selected, Delete/Backspace removes the selected set as React Aria
+specifies. A nonremovable Tag has no close button.
+
+## Accessibility
+
+Provide a visible `label` or exactly one of `aria-label` and
+`aria-labelledby`. React Aria owns the list's grid/group role, row semantics,
+selection state, focus, keyboard navigation, and removal announcements. The
+label and description must be associated with the list through its slots.
+Tag's leading icon and type color are not the sole source of meaning.
+
+Tab enters and exits the list and can visit enabled remove buttons. Arrow
+keys move among enabled Tags according to the horizontal keyboard delegate
+and writing direction. Space and Enter follow the selection contract above;
+Delete and Backspace follow React Aria's removal behavior when `onRemove` is
+present. Selection and focus must remain distinguishable. Focus-visible rings
+use the shared focus tokens and are not clipped by the group. Check the group
+with zero, one, and many Tags, including when all Tags are disabled.
+
+## Public API
+
+The unchanged group props `className`, `disabledKeys`, `onRemove`,
+`onSelectionChange`, `selectedKeys`, `defaultSelectedKeys`, `aria-label`, and
+`aria-labelledby` are selected from React Aria Components 1.22.1's
+`TagGroupProps` in `react-aria-components` with `Pick`. The dynamic `items` prop
+is selected from its `TagListProps<T>` type. These selected props retain their
+upstream types; the wrapper exposes no other TagGroup props, TagList styling,
+render, ref, event, or DOM props. `className` is applied to the group root
+alongside its structural class. `selectionMode` narrows React Aria's modes to
+`none` and `multiple`; controlled and uncontrolled selection props are mutually
+exclusive. The accessible-name props are constrained by the visible label
+choice. The `items` and `children` props form React Aria's static or dynamic
+collection pattern, with a typed renderer for dynamic items. `renderEmptyState`
+adapts the internal TagList callback and does not expose its render-state
+argument. The wrapper filters selection changes to current collection keys and
+preserves selection while removable Tags are removed.
+
+| Prop                  | Type                                    | Default         | Description                                                                     |
+| --------------------- | --------------------------------------- | --------------- | ------------------------------------------------------------------------------- |
+| `children`            | `ReactNode \| ((item: T) => ReactNode)` | none (required) | Static Tag items or a Tag renderer for `items`.                                 |
+| `items`               | `Iterable<T>`                           | none            | Dynamic collection with stable item ids; requires a render-function `children`. |
+| `size`                | `small \| medium \| large`              | none (required) | Selects the Tag geometry.                                                       |
+| `label`               | `ReactNode`                             | none            | Visible accessible group label.                                                 |
+| `description`         | `ReactNode`                             | none            | Optional associated guidance.                                                   |
+| `aria-label`          | `string`                                | none            | Required as the sole name when no visible label is supplied.                    |
+| `aria-labelledby`     | `string`                                | none            | Alternative sole name reference when no visible label is supplied.              |
+| `selectionMode`       | `none \| multiple`                      | `none`          | Enables multiple selection; excludes the upstream single-selection mode.        |
+| `selectedKeys`        | `all \| Iterable<Key>`                  | none            | Controlled selection; cannot be combined with `defaultSelectedKeys`.            |
+| `defaultSelectedKeys` | `all \| Iterable<Key>`                  | none            | Initial uncontrolled selection; cannot be combined with `selectedKeys`.         |
+| `renderEmptyState`    | `() => ReactNode`                       | none            | Content rendered by the internal TagList when empty.                            |
+
+`Key` and `Selection` are the React Aria collection types.
+The user must supply the `removeLabel` required by each removable Tag; see
+`Tag.spec.mdx`.
+
+Static usage:
+
+```tsx
+<TagGroup label="Topics" size="medium" selectionMode="multiple">
+  <Tag id="news" type="neutral" text="News" />
+  <Tag id="travel" type="brand" text="Travel" />
+</TagGroup>
+```
+
+Dynamic removal usage:
+
+```tsx
+<TagGroup
+  label="Categories"
+  size="small"
+  items={categories}
+  onRemove={(keys) =>
+    setCategories((current) => current.filter((item) => !keys.has(item.id)))
+  }
+>
+  {(item) => (
+    <Tag
+      id={item.id}
+      type="neutral"
+      text={item.name}
+      removeLabel={`Remove ${item.name}`}
+    />
+  )}
+</TagGroup>
+```
+
+## Token contract
+
+TagGroup owns the inter-Tag gap role for each group size in its wrapping flex
+layout:
+
+| Inherited size | Token path             | Alias             | Resolved gap |
+| -------------- | ---------------------- | ----------------- | ------------ |
+| `small`        | `tag-group.small.gap`  | `{dimensions.sm}` | 8px          |
+| `medium`       | `tag-group.medium.gap` | `{dimensions.sm}` | 8px          |
+| `large`        | `tag-group.large.gap`  | `{dimensions.12}` | 12px         |
+
+Use the selected gap for both row and column spacing as the TagList wraps. Its
+label and description use Typography; it defines no typography tokens. The
+group defines no surface, content, border, focus, or motion values. Tag owns
+its own visual roles. The shared focus-ring tokens apply to focusable parts.
+
+## Required examples and checks
+
+- The single family story file demonstrates a named group with one and many
+  Tags, all three sizes, static and dynamic collections, selection, removal,
+  disabled Tags, an icon-only Tag, and an empty state. Both group and Tag
+  `className` customization are demonstrated. The one family docs file
+  documents both APIs and the approved removal/selection distinction.
+- Test accessible naming and description relationships, grid/group semantics
+  for nonempty/empty collections, item order and stable keys, and dynamic
+  removal with one key and with selected multiple keys via Delete/Backspace.
+- Test controlled and uncontrolled selection, its keyboard behavior, RTL arrow
+  direction, disabled-key skipping, Tab order through close buttons, focus
+  after removing the last Tag, and focus-visible rings without layout shift.
+- Test wrapping geometry at narrow width, long Tag content without clipping,
+  light and dark themes, forced colors, large text, and text-spacing overrides.
+  Assert the relationships rather than only visibility.
+- Run Storybook accessibility checks for every family story, plus the shared
+  repository lint and format checks. The separate Tag specification defines
+  its content and visual checks.
+
+## Acceptance criteria
+
+- The approved Public API and keyboard behavior agree with the installed React
+  Aria foundation, including group-level removal and selection ownership.
+- The group size applies consistently to every Tag. Its wrapping layout
+  preserves reading order, focus visibility, and content at narrow widths.
+- The shared story and docs files cover both components. Both specifications,
+  the later approved tokens and Penpot composition, and the implementation
+  agree before implementation is considered complete.
+
+## Workflow status
+
+The product contract was resolved on 2026-11-23: the user approved required
+`size`, `selectionMode="none"` by default with optional `multiple`, the
+wrapping flex layout, and the documented selection/removal behavior. The user
+approved this specification on 2026-11-24. TagGroup and Tag are listed as one
+family at #18 in `docs/component-generation-order.md`. No material
+specification decisions remain. Token values were approved on 2026-11-24.
+Penpot composition was authored and approved by the user on 2026-11-24. React
+implementation is authorized. In `02 - Components`
+(`3be9e5e1-190f-8090-8008-8127e7be898f`), on the shared `TagGroup` page
+(`5dfc3639-24b8-80b6-8008-fde39310d1dc`), the `TagGroup` variant set has 12
+variants (library set ID `5dfc3639-24b8-80b6-8008-fe06b614d51f`; page board ID
+`5dfc3639-24b8-80b6-8008-fe06b63d9fb7`). The variants cover small, medium,
+and large sizes crossed with `selectionMode=none|multiple` and group-level
+`onRemove=absent|present`. Each variant contains linked Tag instances; no
+per-Tag removability property was added.
+
+The review composition is board `Tag · TagGroup Review`
+(`5dfc3639-24b8-80b6-8008-fe0937b79396`). It shows all three group sizes,
+selected removable Tags only in multiple mode, the selected-removable example
+remaining selected, group-level removal controls on enabled Tags, and a
+disabled Tag without a close control while group removal is enabled. It also
+shows a long one-line Tag inside a wrapping group and an RTL group. Typography
+and CloseButton remain linked shared components; `InfoIcon` is used only as a
+representative icon.
+
+Readbacks confirmed the `tag-group.small|medium|large.gap` tokens on both row
+and column gap (8/8/12px respectively). Same-line small Tags measure an 8px
+gap. The constrained 320px long-content group wraps two whole large Tags:
+the 273px long-label Tag remains on one line, and the 122px second Tag starts
+on the next line with a 12px row gap. The group and review frame have clipping
+disabled. RTL text direction and row-reverse ordering are set in the review
+example. PNG export of the full review board and the focused CloseButton
+example each timed out at Penpot's 30-second limit, so the composition still
+requires user visual review. After the user reported that Penpot reconnected,
+the coordinator retried PNG and SVG export of the review board and PNG export
+of the Tag main board; all three requests timed out after 60 seconds.
+
+After the user requested cleanup of overlapping TagGroup review content, the
+family assets were reorganized on 2026-11-24 without changing their IDs or
+variants. On the same `TagGroup` page, the Tag set is now at `(0, 0)` with
+bounds `3490 × 96`, the TagGroup set is at `(3610, 0)` with bounds
+`2110 × 120`, and the existing review board is at `(0, 220)` with bounds
+`1500 × 1860`. The sets have 120px between them; the review has a 124px gap
+below Tag and a 2110px horizontal gap from TagGroup. The review's 26 rows now
+fit within its existing 20px padding, align to the same 1450px row width, and
+retain 16px section gaps. Clip content remains off. Page-level bounds have no
+intersections, and no effectively visible review descendant crosses the frame
+boundary. Readback preserved both set IDs, all 35 Tag and 12 TagGroup variants,
+and the family snapshot of 1,228 shapes, 1,199 linked component instances, and
+966 token-bound shapes. The targeted PNG export succeeded after cleanup; the
+earlier export timeouts are resolved for this review board. The user approved
+the cleaned Penpot composition on 2026-11-24; React implementation is authorized.
+
+The first token draft built and passed lint and format, but disabled text
+contrast was 3.90:1 in light and 4.06:1 in dark, below the shared 4.5:1 rule.
+The user approved changing `tag.disabled.content` to
+`{colors.content.secondary}` on 2026-11-24. The corrected `tag-group` and `tag`
+token draft then passed contrast review, token build, lint, format, and Penpot
+payload preflight on 2026-11-24. The user approved the mapping on 2026-11-24,
+and Penpot synchronization completed the same day.
+
+The sync target was Penpot file `02 - Components`
+(`3be9e5e1-190f-8090-8008-8127e7be898f`), the shared `TagGroup` page
+(`5dfc3639-24b8-80b6-8008-fde39310d1dc`), and the `components` token set
+(`17a796d5-9b09-80ff-8008-81ce6da8ffaf`). It created the three approved
+`tag-group.*.gap` tokens (`small`, `medium`, and `large`) and, in the shared
+family phase, 46 `tag.*` tokens. No tokens were updated, replaced, or deleted.
+The 49 family tokens match their translated names, Penpot types, values, and
+descriptions exactly. The final representable set counts were primitives 118,
+semantic/display 25, semantic/motion 7, semantic/typography 24,
+semantic/light 32, semantic/dark 32, and components 379; all matched their
+translated source catalogs. No unexpected destination tokens were found. No
+shape bindings needed review because the sync created tokens only.
+
+Both color-scheme themes retained their approved set membership. All 585
+active tokens resolved in light and all 585 resolved in dark, with zero
+unresolved references. All 12 typography tokens and the one shadow token per
+theme passed their resolved-field checks. Light was restored as the active
+theme. The shared sync had 13 primitive, 17 semantic/motion, and nine
+component exclusions, all absent from Penpot and left uncoerced; the exact
+source names, types, values, and type-specific reasons are recorded in the
+Tag specification's workflow status.
+
+React implementation and the shared TagGroup family story/docs are complete.
+TagGroup provides the approved static and dynamic collections, accessible
+naming and descriptions, wrapping layout, selection/removal policy, and
+collection cleanup. Its component layout contract verifies row wrapping and
+reading order. Verification details and the repository-wide unit-suite
+exceptions are recorded in the Tag specification workflow status; the
+TagGroup-specific browser suite passed 22/22, Storybook passed 228/228, and the
+layout contract suite passed 23/23. Visual execution was SKIPPED_ENV because sh
+and Docker were unavailable.
+
+Validation follow-up on 2026-11-24: the TagGroup browser suite passed 24/24,
+including rejection of numeric/string IDs that collide after React Aria key
+normalization in both static and dynamic collections. The focused Tag family
+suite passed 65/65, and the complete unit suite passed 1,073/1,073. The shared
+Storybook, build, package, lint, typecheck, formatting, and mutation results are
+recorded in the Tag specification workflow status. Visual regression remains
+SKIPPED_ENV because `sh` and Docker are unavailable.
+
+Validation round-two follow-up on 2026-11-24: the empty-list focus-ring fix and
+keyboard focus return passed the TagGroup browser suite (24/24) and its
+Storybook family file (8/8). The complete unit suite passed 1,073/1,073. Lint,
+format, Stylelint, typecheck, library and Storybook builds, and package exports
+passed. The full Storybook suite had one unrelated Carousel Loop layout failure
+(228/229), reproduced in isolation. Visual regression remains SKIPPED_ENV
+because `sh` and Docker are unavailable.

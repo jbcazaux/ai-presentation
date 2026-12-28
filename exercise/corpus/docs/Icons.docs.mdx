@@ -1,0 +1,35 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+import { IconsGallery } from './IconsGallery'
+
+<Meta title="icons/base" />
+
+# Icons
+
+Browse the available icons. Each item is shown with its exported component
+name; the current set includes `HomeIcon` and `HomeIconFilled`.
+
+## Basic usage
+
+Import an icon from the shared icon entry point. Icons accept SVG props and
+require an accessible name through `aria-label` when used as meaningful
+content.
+
+```tsx
+import { HomeIcon } from '@jbcazaux/robe-ui/icons'
+
+export function HomeLink() {
+  return (
+    <a href="/">
+      <HomeIcon aria-label="Home" />
+    </a>
+  )
+}
+```
+
+When an icon accompanies visible text and is decorative, mark it
+`aria-hidden="true"` and let the text provide the accessible name.
+
+## Available icons
+
+<IconsGallery />

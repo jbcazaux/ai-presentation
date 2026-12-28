@@ -1,0 +1,275 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as ToastStories from './Toast.stories'
+
+<Meta of={ToastStories} />
+
+# Toast
+
+## Purpose and usage
+
+A Toast is a brief, temporary notification about an action, an error, or
+another event, such as "Changes saved". Each Toast has one level (`success`,
+`information`, `warning`, or `error`), a required title, and an optional description.
+The level changes the styling only: the queue order, the announcement, the
+focus behavior, and the dismissal are the same for every level.
+
+Toasts are shown in the top-right corner of the viewport, newest on top, by one
+`ToastRegion` that you mount once in the application. You request a Toast with
+`displayToast` and never import or render the Toast item itself, which is
+internal to the family. Use an Alert instead for a message that belongs in the
+page content and should stay visible. Do not use a Toast for information the
+user must act on before continuing.
+
+## Basic usage
+
+Mount `ToastRegion` once, near the root of the application, and give it the
+`closeLabel` that names every Toast's close control. The label is required, is
+supplied in the language of your application, and must be a meaningful,
+non-empty string: an empty or whitespace-only value throws in development, and
+is passed through unchanged in production, which leaves the control unnamed.
+
+```tsx
+import { ToastRegion } from '@jbcazaux/robe-ui'
+
+export function App() {
+  return (
+    <>
+      <main>{/* the application */}</main>
+      <ToastRegion closeLabel="Dismiss notification" />
+    </>
+  )
+}
+```
+
+Then call `displayToast` from anywhere, including outside React components. It
+returns the key of the queued Toast. The same functions are available from the
+root entry and from the `@jbcazaux/robe-ui/Toast` subpath, and `ToastRegion`
+from `@jbcazaux/robe-ui/ToastRegion`. All entries share one queue, so a Toast
+displayed through any of them appears in a region imported from any other.
+
+```tsx
+import { Button, displayToast } from '@jbcazaux/robe-ui'
+
+export function SaveButton() {
+  return (
+    <Button
+      onPress={() => {
+        displayToast({
+          level: 'success',
+          title: 'Changes saved',
+          description: 'Your profile is up to date.',
+        })
+      }}
+    >
+      Save
+    </Button>
+  )
+}
+```
+
+<Canvas of={ToastStories.Playground} />
+
+The toast object has the fields `level`, `title`, an optional `description`,
+and an optional `closeLabel`. Every level is shown below.
+
+<Canvas of={ToastStories.PopulatedByLevel} />
+
+## Advanced usage
+
+### Closing Toasts
+
+`displayToast` returns a key. Pass it to `closeToast(key)` to close that Toast.
+An unknown or already closed key is ignored. `closeAllToasts()` closes every
+queued Toast, **oldest first**, and runs each `onClose` once.
+
+```tsx
+import {
+  closeAllToasts,
+  closeToast,
+  displayToast,
+} from '@jbcazaux/robe-ui'
+
+export function Sync() {
+  const key = displayToast({
+    level: 'information',
+    title: 'Syncing your files',
+  })
+
+  closeToast(key)
+  closeAllToasts()
+
+  return null
+}
+```
+
+<Canvas of={ToastStories.CloseToast} />
+
+<Canvas of={ToastStories.CloseAllToasts} />
+
+If an `onClose` callback throws, its Toast is still removed. `closeToast`
+rethrows the error unchanged. `closeAllToasts` keeps closing the remaining
+Toasts and rethrows the first error only after all of them were processed. A
+`closeToast` call for the same key from inside its own `onClose` is a no-op.
+
+### Timeout and `onClose`
+
+A Toast closes itself after `options.timeout` milliseconds, 5000 by default. A
+timeout of `0` disables the automatic dismissal, so the Toast stays until it is
+closed. The timeout starts when the Toast mounts in a rendered `ToastRegion`, not when
+`displayToast` is called. Timers pause while a Toast is hovered or focused, and a duration of at
+least 5000 ms is recommended for accessibility.
+
+`options.onClose` runs exactly once per Toast, when the user closes it, when it
+times out, and through `closeToast` and `closeAllToasts`.
+
+```tsx
+import { displayToast } from '@jbcazaux/robe-ui'
+
+export function notifyUpload() {
+  return displayToast(
+    { level: 'warning', title: 'Upload paused' },
+    {
+      timeout: 8000,
+      onClose: () => {
+        console.log('The notification was closed')
+      },
+    },
+  )
+}
+```
+
+<Canvas of={ToastStories.Timeouts} />
+
+<Canvas of={ToastStories.OnClose} />
+
+### Per-toast close label
+
+The toast object may carry its own `closeLabel`. It names the close control of
+that Toast only and overrides the region's `closeLabel`; other Toasts keep the
+region default. Supplied labels must be meaningful and non-empty: an empty
+per-toast value never falls back to the region label, and `displayToast`
+throws in development before queueing it.
+
+```tsx
+import { displayToast } from '@jbcazaux/robe-ui'
+
+export function confirmDelete() {
+  return displayToast({
+    level: 'success',
+    title: 'Item deleted',
+    closeLabel: 'Dismiss deletion confirmation',
+  })
+}
+```
+
+<Canvas of={ToastStories.CloseLabels} />
+
+### Placement, stacking, and the top offset
+
+The region is anchored to the top-right of the viewport. Toasts rest 12 px from
+the right edge and 12 px from the top, are separated by 8 px, and the newest one
+is on top. Below a viewport width of 384 px a Toast fills the width between the
+insets; from there on it is capped at its maximum width and aligned to the right
+inset. The region does not block the page: the empty space around the Toasts
+stays interactive.
+
+<Canvas of={ToastStories.StackingAndReflow} />
+
+To keep a fixed header uncovered, pass its height as `offsetTop`, a CSS length
+for the distance from the top of the viewport to the topmost Toast. It replaces
+the 12 px default.
+
+```tsx
+import { ToastRegion } from '@jbcazaux/robe-ui'
+
+export function AppShell() {
+  return <ToastRegion closeLabel="Dismiss notification" offsetTop="64px" />
+}
+```
+
+React Aria portals the region into `document.body`, so a `var(--...)` value
+such as `var(--app-header-height)` only resolves when that custom property is
+defined on `:root`, `html`, or `body`, not on a nested layout wrapper. A value
+that does not resolve falls back to the default top inset. A value that is not a
+valid CSS length makes the browser drop the `top` declaration, so the position
+is browser-defined, which in practice is the region's static position at the top
+of the viewport (0 px). The component does not validate `offsetTop` and logs no
+warning, so a nested-wrapper variable falls back to the 12 px default silently.
+
+<Canvas of={ToastStories.OffsetTopCustomProperty} />
+
+### Stacking order and right-to-left
+
+The region sets no `z-index`, because the design system has no `z-index` token.
+How the region stacks relative to application elements with a positive
+`z-index`, such as a fixed header or a modal layer, is the application's
+responsibility: control it with your own styles on those elements.
+
+The placement is always physically top-right. In a right-to-left context the
+Toast row mirrors: the close control sits at the left of the Toast, still at the
+top, and the content on its right, while the region, the slide-in from the right
+edge, and the right inset do not change.
+
+### Unlimited Toasts
+
+The region renders every queued Toast: there is no cap, scrolling, or "more"
+indicator, so the stack can grow below the viewport, where Toasts are neither
+visible nor reachable by pointer. Do not queue excessively, and use
+`closeAllToasts` to clear the queue.
+
+<Canvas of={ToastStories.UnlimitedToasts} />
+
+### Motion
+
+Where `document.startViewTransition` is available, a new Toast slides in from
+the right, starting entirely beyond the right edge of the viewport together with
+its shadow, and the older ones move down at the same time. A closed Toast fades
+out in place without moving, and only after the fade has ended do the Toasts
+below move up, so the total transition of a removal is the exit duration plus the
+reflow duration. Durations and easing come from the design system's motion
+tokens. A second Toast displayed while the first one is still sliding in may
+interrupt that animation, or let it continue below the new Toast.
+
+Under `prefers-reduced-motion: reduce` there is no movement and no fade: Toasts
+appear and disappear in place and the remaining ones jump to their new
+positions. Where View Transitions are unavailable there is no animation at all
+and the behavior is otherwise unchanged; React renders the change in a
+microtask, so a Toast is in or out of the DOM after one microtask. The motion is non-essential: no
+meaning, state, or control depends on it.
+
+The View Transition rules that affect the whole page apply only while a Toast
+transition runs: the component marks the document element with the attribute
+`data-toast-view-transition` (value `add` or `remove`) for the duration of the
+transition and removes it afterwards, so your own View Transitions keep the
+browser defaults and your own styles.
+
+`closeAllToasts` produces one transition per Toast, and a transition started
+while another one runs skips the animation of the earlier one. In a burst the
+Toasts therefore may disappear without a visible fade (measured in Chromium with
+8 Toasts: no fade-out was visible), while every Toast is removed and every
+`onClose` runs once. Do not rely on the fade when you clear the queue.
+
+While a Toast transition runs, the page is not interactive: in Chromium, pointer
+clicks on the page and on a Toast's own close control are ignored for the
+duration of the animation, and the keyboard focus does not move. A transition
+lasts about 262 ms for an addition and about 393 ms for a removal of a single
+Toast, as measured in Chromium. The nominal durations are 200 ms for the enter,
+and 150 ms for the exit fade plus 200 ms for the reflow that waits for it. Under
+reduced motion the transition has no duration. The component adds no mitigation beyond limiting its
+document-level rules to the marker, so avoid designs that depend on clicking
+immediately after a Toast appears or disappears.
+
+<Canvas of={ToastStories.ApplicationTransition} />
+
+### Accessibility
+
+Toasts keep React Aria's semantics: each Toast is a non-modal dialog and its
+content an alert message. Press `F6` to move focus to the region and `Shift+F6`
+to move back. When the focused Toast closes, focus moves to the next Toast, and
+it returns to where it was after the last Toast closes. The Toast and the
+region are focusable and show the shared focus ring when focused with the
+keyboard. Forced-colors mode removes the shadow, so the Toast's level
+and controls do not rely on it.
+
+<Canvas of={ToastStories.CloseControlStates} />

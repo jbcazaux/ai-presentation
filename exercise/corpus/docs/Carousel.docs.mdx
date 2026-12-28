@@ -1,0 +1,119 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as CarouselStories from './Carousel.stories'
+
+<Meta of={CarouselStories} />
+
+# Carousel
+
+## Purpose and usage
+
+Carousel presents ordered slide content in a horizontal, draggable viewport.
+Use it when people need to browse a small set of related items while keeping
+the neighboring slides visible. Keep essential actions available in the
+selected slide or elsewhere on the page so they are not discoverable only in a
+clipped neighboring slide.
+
+## Basic usage
+
+Give the Carousel localized names and compose each slide from ordered rows.
+
+```tsx
+import { Carousel } from '@jbcazaux/robe-ui/Carousel'
+import { Typography } from '@jbcazaux/robe-ui/Typography'
+
+function FeaturedArticles() {
+  return (
+    <Carousel
+      labels={{
+        carousel: 'Featured articles',
+        previous: 'Previous article',
+        next: 'Next article',
+        slide: (index, total) => `Article ${index} of ${total}`,
+        goToSlide: (index, total) => `Go to article ${index} of ${total}`,
+      }}
+    >
+      <Carousel.Slide id="planning">
+        <Carousel.Row>
+          <Typography elementType="h2" scale="fluid" size="md" variant="title">
+            Planning a calmer week
+          </Typography>
+        </Carousel.Row>
+        <Carousel.Row>
+          <Typography scale="fluid" size="sm" variant="content">
+            Small changes can make a weekly routine easier to follow.
+          </Typography>
+        </Carousel.Row>
+      </Carousel.Slide>
+    </Carousel>
+  )
+}
+```
+
+<Canvas of={CarouselStories.Default} />
+
+## Advanced usage
+
+Use stable slide IDs and keep the same content type at the same row position in
+every slide. A missing row reserves its shared position; use an empty
+`<Carousel.Row />` when later content needs to stay at a particular row index.
+The tallest content at each row position determines that row's height across
+all slides.
+
+When reduced motion is preferred, arrow and dot navigation settles immediately.
+Drag release may use Embla's native brief settle.
+
+```tsx
+import {
+  Carousel,
+  type CarouselLabels,
+} from '@jbcazaux/robe-ui/Carousel'
+import { Typography } from '@jbcazaux/robe-ui/Typography'
+
+const articleCarouselLabels: CarouselLabels = {
+  carousel: 'Featured articles',
+  previous: 'Previous article',
+  next: 'Next article',
+  slide: (index, total) => `Article ${index} of ${total}`,
+  goToSlide: (index, total) => `Go to article ${index} of ${total}`,
+}
+
+interface Article {
+  id: string
+  title: string
+  summary: string
+  imageUrl: string
+  imageAlt: string
+}
+
+function ArticleCarousel({ articles }: { articles: Array<Article> }) {
+  return (
+    <Carousel labels={articleCarouselLabels} loop>
+      {articles.map((article) => (
+        <Carousel.Slide key={article.id} id={article.id}>
+          <Carousel.Row>
+            <Typography
+              elementType="h2"
+              scale="fluid"
+              size="md"
+              variant="title"
+            >
+              {article.title}
+            </Typography>
+          </Carousel.Row>
+          <Carousel.Row>
+            <img alt={article.imageAlt} src={article.imageUrl} />
+          </Carousel.Row>
+          <Carousel.Row>
+            <Typography scale="fluid" size="sm" variant="content">
+              {article.summary}
+            </Typography>
+          </Carousel.Row>
+        </Carousel.Slide>
+      ))}
+    </Carousel>
+  )
+}
+```
+
+<Canvas of={CarouselStories.LongSharedRows} />

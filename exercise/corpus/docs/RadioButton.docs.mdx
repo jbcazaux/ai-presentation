@@ -1,0 +1,53 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as RadioButtonStories from './RadioButton.stories'
+
+<Meta of={RadioButtonStories} />
+
+# RadioButton
+
+## Purpose and usage
+
+RadioButton represents one choice in a set of mutually exclusive options. Use
+RadioButtons inside a RadioGroup; an individual RadioButton is not used on its
+own. Use a Checkbox when an option can be selected or cleared independently.
+
+## Basic usage
+
+Give each option a unique value and a visible label. The RadioGroup owns the
+selection.
+
+```tsx
+import { RadioButton, RadioGroup } from '@jbcazaux/robe-ui'
+
+export function DeliveryOptions() {
+  return (
+    <RadioGroup label="Delivery speed">
+      <RadioButton value="standard">Standard</RadioButton>
+      <RadioButton value="express">Express</RadioButton>
+    </RadioGroup>
+  )
+}
+```
+
+<Canvas of={RadioButtonStories.Playground} />
+
+## Advanced usage
+
+An unavailable option can be disabled individually while the other options
+remain selectable.
+
+```tsx
+import { RadioButton, RadioGroup } from '@jbcazaux/robe-ui'
+
+export function AvailabilityOptions() {
+  return (
+    <RadioGroup label="Availability">
+      <RadioButton value="available">Available</RadioButton>
+      <RadioButton isDisabled value="unavailable">
+        Unavailable
+      </RadioButton>
+    </RadioGroup>
+  )
+}
+```

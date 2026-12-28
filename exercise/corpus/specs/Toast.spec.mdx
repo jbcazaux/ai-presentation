@@ -1,0 +1,1348 @@
+# Toast
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Toast`. This single entry covers both Toast and
+  [ToastRegion](../ToastRegion/ToastRegion.spec.mdx). `Toast.stories.tsx` and
+  `Toast.docs.mdx` live in `src/components/Toast`, and this specification owns
+  them. ToastRegion has no separate title, story file, or docs page.
+
+## Purpose
+
+Toast is a brief, temporary notification about an action, error, or other
+event. A queued Toast has one level (`error`, `information`, `success`, or `warning`),
+a required title, and an optional description. Level affects styling only; React
+Aria's queue, role, announcement, focus, and dismissal behavior are the same for
+every level.
+
+The Toast item is rendered by the root component specified in
+[`ToastRegion.spec.mdx`](../ToastRegion/ToastRegion.spec.mdx). It is internal to
+that composition, has no standalone props, is not exported from any entry, and
+works only inside ToastRegion. Application code requests notifications with
+`displayToast` from `toast-service.ts` and never imports or renders Toast. The
+application supplies the close control's accessible name as `closeLabel`
+(required on ToastRegion as the region default, optionally per toast on
+`displayToast`); Toast owns no wording. The public surface of the family is
+ToastRegion plus the service functions in [Public API](#public-api). Demonstrate
+Toast only through a Storybook story containing its ToastRegion.
+
+## Implementation foundation
+
+### Components
+
+Use React Aria Components `UNSTABLE_Toast` and `UNSTABLE_ToastContent` with the
+shared `UNSTABLE_ToastQueue` (installed `react-aria-components` 1.22.1,
+`react-stately` 3.51.0). The Toast APIs carry the `UNSTABLE_` prefix, so retain
+those names unless the package is upgraded. `ToastContent` contains
+`Text slot="title"` and optional `Text slot="description"`. Keep each React Aria
+`Text` as the slot-bearing wrapper and render its visible text with the shared
+`Typography` component inside it: `variant="title"`, `size="sm"` for the title
+and `variant="content"`, `size="sm"` for the description. Both pass
+`scale="ui"` explicitly, so Toast text does not vary with the viewport. Set
+`textColor` from `level`: `error`, `success`, and `warning` use their matching
+`ContentColor` values. At the `information` level both text parts pass
+`textColor="inherit"` and the Toast surface supplies the shared informational
+feedback foreground. The CloseButton icon also inherits that foreground. Toast
+defines no typography or text-color aliases.
+
+The close control is the shared [CloseButton](../CloseButton/CloseButton.spec.mdx),
+rendered as `<CloseButton slot="close" aria-label={closeLabel} />` as a sibling
+after `ToastContent`, where `closeLabel` is the resolved label (see
+[`closeLabel`](#closelabel)). CloseButton fixes the Button variant, size, and
+`CloseIcon`; Toast must not recompose Button, choose a variant or size, or use
+`CloseIcon` directly. The `close` slot supplies the dismissal `onPress` and a
+localized `aria-label` through the Button slot context; Toast passes
+`aria-label` set to the resolved `closeLabel`, which overrides the slot's label,
+and passes no `aria-labelledby`. Toast hard-codes no string, does not use React
+Aria's localized `close` slot label as the name, and ships or reads no
+localization dictionary. Do not recreate Toast's queue, timer, focus, or
+announcement behavior.
+
+### Layout
+
+The Toast is a flex row of two children, `ToastContent` and a layout wrapper
+that holds the CloseButton.
+
+- **No container padding.** The only spacing the container adds is the gap
+  between its two children, `toast.spacing.content-close-gap`.
+- **CloseButton inset from the top-right.** It is aligned to the top
+  (cross-axis start) of the row, not centered or stretched, at a distance of
+  `focus.ring.width` plus `focus.ring.offset` (4 px) from the Toast's top edge
+  and from its inline-end edge, so that the shared focus ring, which is drawn
+  outside the control, lies inside the Toast's clip. The wrapper adds that space
+  as padding on its top and inline-end sides only; it adds nothing on the side
+  toward `ToastContent`, so the text-to-control distance stays
+  `toast.spacing.content-close-gap`. This is done by the container's layout,
+  never by restyling CloseButton, which exposes no `className` and must not be
+  overridden with CSS.
+- **Padding on `ToastContent`.** `toast.spacing.padding-block` on top and
+  bottom, `toast.spacing.padding-inline` on the left, no right padding.
+  `toast.spacing.title-description-gap` separates the title and description.
+- **Height derives from content.** The Toast height is the height of
+  `ToastContent` (text plus two `padding-block` values). The CloseButton does not
+  set the height of a title-only Toast; there is no minimum height and no height
+  token. With a taller description the CloseButton stays at the top and the Toast
+  grows with the text.
+- **Width.** The Toast's width is its container's available width capped at
+  `toast.geometry.max-width` (`width: auto` or fill with `max-width` set to the
+  token; no fixed or minimum width), applied in CSS from
+  `--toast-geometry-max-width`. `ToastContent` takes the width left after the
+  CloseButton and the gap; text wraps within whatever width the Toast has.
+- **Clipping.** The Toast clips its contents at `toast.geometry.radius`, so the
+  CloseButton's hovered and pressed overlay cannot overflow the rounded
+  top-right corner. The clip must not hide the CloseButton's focus-visible ring,
+  which the inset guarantees.
+- **Right-to-left.** The placement stays physically top-right whatever the
+  document direction, but the Toast row follows the `dir` of its context: in a
+  right-to-left context the CloseButton sits at the left of the Toast (still at
+  the top). The region placement, the slide-in from the physical right, and the
+  right inset do not change.
+
+### Shared queue and entries
+
+The shared queue lives outside the React tree so the service can be called from
+application components. It is a single module-scope instance created in one
+internal module of the Toast directory. ToastRegion obtains it by relative
+import, not through a package entry, and it is not exported from any entry.
+Every public entry (root, `@jbcazaux/robe-ui/Toast`,
+`@jbcazaux/robe-ui/ToastRegion`) must resolve to that one instance when
+consumed from the built package. No build or `package.json` `exports` change is
+needed: the existing build emits one entry per directory under `src/components`
+that contains an `index.ts`, and the existing `./*` wildcard maps the subpaths.
+
+The queue is an instance of a subclass of `UNSTABLE_ToastQueue`. It is
+constructed with an options object containing `wrapUpdate` (see
+[View Transitions](#view-transitions-through-wrapupdate)) and without
+`maxVisibleToasts`, so visible Toasts are unlimited and `visibleToasts` holds
+every queued Toast. The subclass overrides `close(key)` as described below.
+
+### `closeAllToasts` constraint
+
+React Aria's `UNSTABLE_ToastQueue#clear()` empties the queue without calling any
+`onClose`, so it must not implement `closeAllToasts`. The queue's pending list
+is private, `visibleToasts` holds only the visible subset, and `add` places the
+newest Toast first, so neither yields oldest-first order. The service therefore
+keeps its own insertion-ordered set of the keys of Toasts it has added
+(recorded by `displayToast` in call order, removed when a Toast is actually
+removed) and closes each tracked key through the queue's `close(key)`. This uses
+no private React Aria internals.
+
+### Once-guarded `onClose` wrapper and close interception
+
+React Aria's `close(key)` finds the Toast's index, calls its `onClose`, and only
+then removes the Toast with `splice(index, 1)` using the index found before the
+callback. Consequently (a) an `onClose` that throws leaves its Toast queued, and
+(b) anything that shifts that Toast's position while the callback runs makes the
+`splice` remove the wrong Toast. The service therefore keeps a per-Toast record,
+created by `displayToast`.
+
+- **Guarded wrapper.** `displayToast` always forwards its own wrapper to `add`
+  as the `onClose` option, whether or not the application supplied one. The
+  record holds a "started" flag and a "running" flag. On each call the wrapper:
+  (1) returns without doing anything if "started" is set; (2) sets "started" and
+  "running" before calling the application's `onClose`, so a re-entrant call
+  finds "started" set; (3) calls the application's `onClose`, if any, and lets
+  anything it throws propagate; (4) clears "running" in a `finally`. The
+  application's callback therefore runs at most once per Toast, and "running" is
+  true only while it executes.
+- **Close interception.** Every close route goes through the shared queue's
+  `close(key)`: `closeToast`, `closeAllToasts`, the CloseButton, and the timeout.
+  The subclass overrides `close(key)` as follows:
+  1. If the key has no record (unknown or already closed), do nothing.
+  2. If the record's "running" flag is set (re-entrant close of the Toast whose
+     `onClose` is executing), do nothing.
+  3. Call the guarded wrapper directly, before the base `close`, catching
+     anything it throws and remembering it with a "threw" flag (so any thrown
+     value, including `undefined`, is preserved).
+  4. Call the base `close(key)`. React Aria now finds the index after the
+     callback ran, so changes the callback made to the queue cannot misplace the
+     removal; its call of the Toast's `onClose` reaches only the guarded wrapper,
+     which does nothing because "started" is set, and React Aria removes the
+     Toast, including one whose callback threw.
+  5. Remove the key from the tracked set and drop its record.
+  6. If step 3 caught an error, rethrow that same value unchanged.
+
+  The outcome (callback once, Toast removed, error propagated) is the same on
+  every route.
+
+### View Transitions through `wrapUpdate`
+
+The enter and exit animations use the queue's `wrapUpdate` option with
+`document.startViewTransition()`. In the installed `react-stately` 3.51.0
+`ToastQueue`:
+
+- The constructor takes one optional options object,
+  `{ maxVisibleToasts?: number; wrapUpdate?: (fn: () => void, action: 'add' | 'remove' | 'clear') => void }`.
+  The class default for `maxVisibleToasts` is `Infinity`.
+- `add` runs its update with action `'add'`, `close(key)` with `'remove'` (even
+  when the key is unknown), and `clear()` with `'clear'`. The update sets
+  `visibleToasts` synchronously and then hands `wrapUpdate` only the function
+  that notifies the subscribers (the React re-render). Without `wrapUpdate` that
+  function runs immediately.
+
+Requirements:
+
+- **The wrapper.** For `'add'` and `'remove'`, when `document.startViewTransition`
+  is a function (checked each time the wrapper runs, guarded for a missing
+  `document`) and the browser can style the Toasts' transition pseudo-elements by
+  class (`CSS.supports('view-transition-class', …)`, so the browser defaults
+  never show), it runs the subscriber-notifying `fn` as the update callback of
+  `document.startViewTransition(...)`, using `flushSync` so React has rendered
+  when the update callback returns. Otherwise, or for any other action, it runs
+  `fn()` immediately with no animation. `'clear'` is not animated and is
+  unreachable through the service.
+- **Scope marker.** The document-level effects of a Toast transition are limited
+  to its duration by a marker attribute on `document.documentElement`
+  (`data-toast-view-transition`). The marker's value is the action of the
+  transition being started, `add` or `remove`, so the rules below can differ for
+  the two. The neutralization of the root's default cross-fade and every other
+  `::view-transition-*` rule of the Toast family are written only under a
+  selector that requires the marker (for example
+  `:root[data-toast-view-transition]::view-transition-old(root)`). Outside Toast
+  transitions the family contributes no `::view-transition-*` rule, so the
+  application's own View Transitions run with browser defaults. The wrapper:
+  1. sets the marker, with the value for the action, before calling
+     `document.startViewTransition(...)` (a later transition that skips an
+     earlier one overwrites the value with its own, and the value is never
+     changed when an earlier transition settles);
+  2. counts Toast transitions in flight, so overlapping transitions keep the
+     marker until the last has finished;
+  3. decrements the count and removes the marker when the transition's
+     `finished` promise settles, whether it fulfills or rejects; and
+  4. if `document.startViewTransition` throws synchronously, decrements the count
+     before falling back to `fn()` with no animation.
+
+  After every Toast transition has settled, whatever the outcome,
+  `document.documentElement` does not carry the marker and the count is zero.
+  The marker never changes the Toast's `view-transition-name`, and the wrapper
+  adds no other attribute, class, or style to the document element.
+
+- **Pseudo-element rules.** All of them sit under the scope marker and read only
+  `:root` custom properties (the transition pseudo-elements originate from the
+  document element, so no custom property set on the region or a Toast element,
+  such as `offsetTop`'s, may be read by the transition CSS). The three roles in a
+  transition are told apart with what the pseudo-element tree provides (an old
+  image with no sibling new image is an exit, a new image with no sibling old
+  image is an enter, a Toast with both stays). Rules apply only to Toast names.
+  - **Exit: `::view-transition-old(<name>)` of a removed Toast.** The old image
+    fades out from `opacity: 1` to `opacity: 0` with `animation-duration`,
+    `animation-timing-function`, and `animation-iteration-count` from
+    `motion.exit.duration`, `motion.exit.easing`, and `motion.exit.count`. It
+    changes `opacity` only: no `transform`, `translate`, `scale`, width, or
+    height. The browser's default timing for the old image must not show.
+  - **Enter: `::view-transition-new(<name>)` of an added Toast.** The new image
+    slides in from the right: horizontal translation only, from the start
+    position to the resting position, with the `motion.enter` roles. It changes no
+    opacity and no size. See [Motion](#motion) for the start position.
+  - **Toasts that stay (reflow).** A Toast with both an old and a new image has a
+    group that animates from its old rectangle to its new one; the family sets
+    that group's duration and easing to `motion.enter.duration` and
+    `motion.enter.easing`. Its old and new images get no slide and no fade.
+    - **On `add`** there is no delay: the group moves simultaneously with the new
+      Toast's slide-in.
+    - **On `remove`** the group's `animation-delay` is the resolved
+      `motion.exit.duration`, read from the same `:root` custom property as the
+      fade (no raw value), so the reflow starts when the closed Toast's fade ends
+      and not before. Under `prefers-reduced-motion: reduce` the delay is
+      `motion.reduced.duration` (zero), because `motion.exit.duration` is not
+      zero there. The total duration of a remove transition is
+      `motion.exit.duration` plus `motion.enter.duration`.
+    - **No movement during the delay.** The group's UA animation has
+      `animation-fill-mode: both`, so during the delay it holds its first
+      keyframe, the old rectangle. If a browser's UA animation does not hold the
+      old rectangle, the family's rule sets `animation-fill-mode: both` on the
+      same group selector. No JavaScript timer, Web Animations call, or second
+      transition is used for the delay.
+- **Close routes.** Each actually closed Toast produces exactly one
+  `wrapUpdate(fn, 'remove')`: `closeToast(key)` produces one, an unknown or
+  already closed or re-entrant key none, `closeAllToasts()` one per closed Toast
+  (N separate calls, oldest first), and `displayToast` one `'add'`.
+- **Timing is unchanged except the render.** `onClose` runs synchronously inside
+  `closeToast`/`closeAllToasts` (before the base `close`), its error propagates
+  at the same point, the key is untracked at the same point, and `displayToast`
+  returns its key synchronously. Only the notification of React subscribers, and
+  so the DOM insertion or removal, moves into the transition's update callback.
+  After `closeToast(key)` returns the Toast is no longer queued, but its element
+  may remain in the DOM until the update callback runs; in the fallback the
+  subscribers are notified synchronously but React renders in a microtask, so
+  the element is in or out of the DOM after one microtask. React Aria starts a
+  Toast's timer in `useToast`'s mount effect, so the timeout starts when the
+  Toast mounts, after the render inside the transition's update callback.
+- **One transition at a time.** A document has one active transition and
+  starting another skips the earlier one's animation while its update callback
+  still runs, so every DOM update still applies. A burst of N `'remove'` updates
+  from `closeAllToasts` is N sequential transitions, of which a later one skips
+  the previous animation; no batching is specified. The animation time of a
+  burst is at most one remove transition, and the burst is not required to show
+  any fade. A Toast being entered when another Toast is added or closed may jump
+  to its final position or continue below the new Toast; neither outcome is
+  required.
+- **Names.** Each rendered Toast root carries a unique `view-transition-name`
+  derived from its queue key (a fixed prefix plus the key, which consists of an
+  underscore and base-36 characters and is a valid custom identifier), set
+  inline. It is an identity, not a design value, and is the only inline style on
+  the Toast. It is present in every state the browser captures.
+
+## Behavior
+
+### Content, timeout, and `onClose`
+
+- `level` accepts `error`, `information`, `success`, or `warning` and selects styling
+  only; it never changes queue order, Toast role, announcement semantics, focus
+  behavior, or dismissal behavior.
+- `title` is required and `description` is optional; both are strings.
+- `displayToast` uses 5000 ms when `options.timeout` is not supplied and passes a
+  supplied `options.timeout` through unchanged; `0` disables automatic dismissal
+  in the installed queue. React Aria pauses timers while a Toast is hovered or
+  focused and recommends at least 5000 ms for accessibility.
+- The key returned by `displayToast` is the queue key for that entry.
+- `options.onClose` is forwarded to `add` through the once-guarded wrapper and
+  runs when the Toast is closed by the user (CloseButton), by timeout, by
+  `closeToast(key)`, or by `closeAllToasts()`. It runs exactly once per Toast and
+  takes no arguments, including when the callback itself calls `closeToast` or
+  `closeAllToasts` (no re-entrant or repeated invocation) and when it throws (no
+  later close of that Toast runs it again).
+- The CloseButton dismisses its Toast through the `close` slot's `onPress`,
+  supplied by React Aria.
+
+### Closing and errors
+
+- **A throwing `onClose` removes its Toast.** Whenever a Toast is closed and its
+  `onClose` throws, the Toast is still removed (the callback ran exactly once, so
+  nothing is left to retry) and the error then propagates to the caller
+  unchanged. On the CloseButton and timeout routes the error propagates from
+  React Aria's close handler or timer callback (an uncaught error there). Any
+  later close of that key is a no-op that runs no `onClose`.
+- **Re-entrancy.** While a Toast's `onClose` is running, `closeToast` for that
+  same key is a no-op: it runs no callback, removes nothing, and does not throw;
+  the outer close removes the Toast exactly once. `closeToast(otherKey)` from
+  inside a running `onClose` works normally: it runs that Toast's `onClose` once
+  and removes it, and the running Toast is afterwards still removed exactly once
+  and correctly (no other Toast is removed in its place), whether the other Toast
+  is older or newer. `displayToast` called from inside an `onClose` adds a Toast
+  that stays queued and does not misplace the removal of the running Toast.
+- **`closeToast(key)`** closes that Toast through the shared queue's `close(key)`
+  and runs its `onClose`. An unknown or already closed key is a no-op and does
+  not throw. It adds no custom focus management and does not change the order of
+  the remaining Toasts. If the `onClose` throws it does not swallow the error.
+- **`closeAllToasts()`** closes every queued Toast and runs each Toast's
+  `onClose` exactly once. It closes each Toast individually through `close(key)`
+  (not `clear()`) over a snapshot of the current keys taken before any Toast is
+  closed: Toasts added during the call are not in the snapshot and stay queued,
+  and a snapshot key already closed is skipped without a second `onClose`.
+  Calling it on an empty queue is a no-op. It adds no custom focus management.
+  - **Oldest first.** The snapshot is ordered by the order in which
+    `displayToast` added the Toasts, from the service's insertion-ordered key
+    set, independent of how many Toasts are visible.
+  - **Throwing callbacks.** If an `onClose` throws, `closeAllToasts` catches the
+    error, the Toast is still removed, and it continues with the remaining
+    snapshot Toasts in the same order. Only after every snapshot Toast has been
+    processed does it rethrow. When it finishes, no snapshot Toast remains queued
+    and no removed Toast's key is still tracked.
+  - **What is rethrown.** The first error thrown (the oldest Toast's that threw),
+    unchanged and with the same identity (not wrapped, not an
+    `AggregateError`), whatever its type, including a value that is not an
+    `Error` (even `undefined`). Later errors are not surfaced. When none throws,
+    `closeAllToasts` returns normally.
+  - **Called from inside an `onClose`.** It processes the other tracked Toasts
+    oldest first but skips the running Toast's key, exactly as a re-entrant
+    `closeToast` is a no-op. Toasts closed by the nested call are skipped without
+    a second `onClose` if an outer `closeAllToasts` later reaches them in its
+    snapshot. If callbacks run by the nested call throw, the nested call
+    rethrows the first such error to its caller (the running callback).
+
+### `closeLabel`
+
+- `closeLabel` becomes the accessible name of the Toast's close control. It is
+  supplied at two levels: ToastRegion's **required** `closeLabel` is the default
+  for every close control in the region; the toast object passed to
+  `displayToast` may carry an **optional** `closeLabel` that overrides the
+  default for that Toast only. Precedence: per-toast over region. "Supplied"
+  means not `undefined`: an empty-string per-toast value is supplied, still takes
+  precedence, and never falls back to the region default.
+- The per-toast `closeLabel` is part of the queued content object, so the queued
+  Toast item type gains `closeLabel?: string`. It does not change the key, the
+  timeout semantics, or the return value of `displayToast`.
+- ToastRegion resolves the label for each Toast when it renders it and passes the
+  resolved string to the Toast item, which receives it as its only name input.
+  Toast, ToastRegion, and `displayToast` ship no default or fallback wording and
+  perform no localization; the application supplies already-localized strings.
+- Type shape: `closeLabel: string` (required) on ToastRegion and
+  `closeLabel?: string` on the toast object. There is no non-empty string type;
+  emptiness is a runtime concern only.
+- **Empty or whitespace-only `closeLabel`.** A value is empty or whitespace-only
+  when `value.trim() === ''`. The environment is determined at call or render
+  time, not once at module load: development is
+  `process.env.NODE_ENV !== 'production'`, production is
+  `process.env.NODE_ENV === 'production'` (bundlers, including Vite and
+  Storybook, statically replace `process.env.NODE_ENV`).
+  - **Development:** throw an `Error` whose message names `closeLabel` and tells
+    the application to supply a meaningful, non-empty string. The check runs in
+    two places: (1) `displayToast`, synchronously, on a supplied per-toast
+    `closeLabel`, before anything is queued, so the call throws, queues nothing,
+    and returns no key; and (2) ToastRegion, each time it renders a Toast and
+    resolves the label, on the resolved string before it is passed to the Toast
+    item. An empty region default therefore throws when the first Toast that uses
+    it renders, and a region that never renders such a Toast does not throw; a
+    non-empty per-toast value over an empty region default does not throw; an
+    empty per-toast value throws even when the region default is non-empty.
+  - **Production:** no check runs. The resolved value, including an empty or
+    whitespace-only string, is passed unchanged to CloseButton's `aria-label`,
+    and `displayToast` queues the Toast as usual. The unnamed close control is
+    the application's error and not a supported state.
+  - Neither environment falls back from an empty per-toast value to the region
+    default or substitutes wording.
+
+### Placement and stacking
+
+Owned by [ToastRegion](../ToastRegion/ToastRegion.spec.mdx) (Behavior,
+Placement); the Toast item is only what is placed. In summary: the region is
+anchored top-right; Toasts stack newest on top at
+`toast-region.spacing.inset-inline` from the right border, `offsetTop` (or
+`toast-region.spacing.inset-block-start`) from the top, separated by
+`toast-region.spacing.gap`; visible Toasts are unlimited; a Toast fills the width
+between the insets below 384 px and is capped at `toast.geometry.max-width` above
+it; the region's box does not block the page.
+
+### Motion
+
+Motion is non-essential, presentation only, and changes no queue, timer,
+announcement, focus, or dismissal behavior, nor when `onClose` runs or its error
+propagates. Mechanics are in
+[View Transitions](#view-transitions-through-wrapupdate). Duration, easing, and
+iteration count always come from the `motion.*` roles; no raw motion value and
+no Toast motion alias.
+
+- **Enter: slide in from the right.** The slide is a horizontal translation only;
+  size, opacity, content, and vertical position do not change. It uses
+  `motion.enter.duration`, `motion.enter.easing`, and `motion.enter.count`
+  (once), and ends at the resting position.
+  - **First frame.** At the first frame of the enter animation the Toast **and
+    its shadow** lie entirely beyond the viewport's right border: no pixel of
+    either is inside the viewport. It holds in the light and dark themes and for
+    every width (a short Toast, a Toast at the `toast.geometry.max-width` cap, and
+    the narrow full-width case). No sliver is accepted.
+  - **Mechanism.** The start translation of the new image is
+    `calc(100vw + 100%)` (`100vw` is the viewport width and `100%` is the image's
+    own width; both are structural, not design values). This places the Toast's
+    left edge at twice the viewport width minus `toast-region.spacing.inset-inline`
+    for every Toast width, so its shadow also lies beyond the border whenever the
+    viewport is wider than the inset plus the shadow's horizontal extent (the
+    ambient layer's 24 px blur; 36 px in total, always the case for a usable
+    viewport). It needs no distance token and does not read the shadow's blur.
+    Translating by the viewport width alone is not enough: in the narrow
+    full-width case the left edge would start only the inset beyond the border,
+    inside the shadow's extent.
+- **Exit: fade out, no movement.** When a Toast closes by any route (CloseButton,
+  timeout, `closeToast`, `closeAllToasts`) it fades out in place: its opacity goes
+  from 1 to 0 using `motion.exit.duration`, `motion.exit.easing`, and
+  `motion.exit.count` (once). Nothing else changes: no translation, no slide, no
+  scale, no change of size or position. The opacity endpoints 1 and 0 are
+  structural, not design values. It is the old image of the closed Toast that
+  fades, not a retained element.
+- **Reflow.** Toasts that remain when one is added or removed are animated to
+  their new positions by the same View Transition: with a unique
+  `view-transition-name` each, a remaining Toast moves from its old position to
+  its new one instead of jumping. The reflow uses the `motion.enter` roles for
+  both add and remove; `motion.exit` is used only for the closed Toast's own
+  fade-out and, as the start delay, for the reflow on remove. Reflow never changes
+  queue order, focus order, or DOM order.
+- **Stacking when a Toast is added.** The new Toast takes the top position and
+  the previous Toast is pushed down below it. Once all transitions have settled,
+  the newest Toast is on top at its resting position and the earlier Toasts are
+  below it in newest-first order at their resting positions. Intermediate frames
+  of an interrupted animation are not specified.
+- **Fade first, then reflow on remove.** A close and its reflow are one View
+  Transition (one `'remove'` update), but they run in sequence, not together. The
+  closed Toast's old image first fades in place at its old rectangle. The Toasts
+  that remain stay exactly where they were during the fade and start moving to
+  their new positions only when the fade ends. The fading image and the moving
+  Toasts therefore never animate at the same time and do not overlap. On add
+  nothing is delayed.
+- **Rest of the page.** The document root's default cross-fade must not run
+  during a Toast transition; the page outside the Toasts looks the same
+  throughout. The document-level rules needed for this apply only under the scope
+  marker.
+- **Page interactivity.** By the View Transitions model the page, including a
+  Toast's own CloseButton, may be non-interactive while a transition runs (clicks
+  and keyboard focus ignored for the duration of the animation, which for a
+  remove is the exit duration plus the reflow duration). It is documented on the
+  docs page as a consequence, with no mitigation beyond the scope marker.
+- **Names outside Toast transitions.** A Toast's `view-transition-name` is set
+  inline for as long as the Toast is rendered. During an application's own View
+  Transition a rendered Toast would be captured as its own group, animated by
+  browser defaults (an unchanged image, so normally no visible difference). No
+  mitigation is specified.
+- **React Aria facts.** `UNSTABLE_ToastRegion`, `UNSTABLE_Toast`, and
+  `UNSTABLE_ToastContent` expose no animation data attributes; the only state
+  attributes are `data-hovered`, `data-focused`, and `data-focus-visible` on the
+  region and `data-focused` and `data-focus-visible` on the Toast. The queue
+  removes a closed Toast synchronously, so there is no exiting state: the exit is
+  the transition's old image. `UNSTABLE_ToastRegion` returns `null` when no Toast
+  is visible. React Aria behavior is the requirement for the exit of the last
+  Toast and for focus restoration.
+- **Fallback.** Where `document.startViewTransition` is unavailable (or the
+  browser cannot style the Toasts' transition pseudo-elements by class) there is
+  no animation and behavior is unchanged: a Toast is inserted at its resting
+  position and removed from the DOM without animation, and queue, timer,
+  announcement, focus, and dismissal behavior are exactly React Aria's.
+- **Reduced motion.** Under `prefers-reduced-motion: reduce`, use
+  `motion.reduced.duration` (zero), `motion.reduced.easing`, and
+  `motion.reduced.count` for every Toast motion (enter, exit, reflow). There is
+  no movement, no fade, and no intermediate off-screen frame: a Toast appears at
+  once at its final resting position and disappears at once in place, and the
+  remaining Toasts jump to their new positions with no delay (the reflow delay
+  is `motion.reduced.duration`). Content, announcement, and interaction are
+  preserved. The implementation may additionally skip the transition under
+  reduced motion; the observable result is the same.
+
+### Shadow
+
+The Toast surface has a decorative shadow so it feels above the rest of the
+screen: two layers (a tight contact shadow plus a soft ambient shadow), with a
+stronger color in the dark theme. It applies to the Toast surface (the root
+element that also clips at `toast.geometry.radius`), follows its rounded
+corners, and comes only from the shadow design token (see Token contract); no raw
+shadow value, `drop-shadow`, or other shadow is written in component CSS. The
+Toast must not rely on it to convey a boundary, level, or state. The region and
+its list add no `overflow` clipping that would cut it off. Forced-colors mode
+removes `box-shadow`; the Toast's identity, level, and CloseButton must stay
+perceivable and operable without it, and no border, token, or CSS is added for
+the Toast boundary there.
+
+### Glass surface
+
+Each level surface is opaque by default: `toast.<level>.background-opaque`.
+Where the browser supports `backdrop-filter` and the user has no reduced
+transparency preference (`prefers-reduced-transparency: no-preference`), it
+becomes frosted glass tinted by its level: the translucent
+`toast.<level>.background`, with the page behind it blurred by
+`toast.backdrop.blur` and saturated by `toast.backdrop.saturation`.
+
+- The level text keeps 4.5:1 and the icon and focus ring 3:1 on the glass over
+  any backdrop, pure black or white included, in both themes. The weakest case
+  is the light `information` text over black, at 4.58:1.
+- A View Transition captures the page and each Toast as separate images, and
+  Chromium leaves a Toast's blurred backdrop in the page image as a
+  sharp-cornered rectangle. While the `data-toast-view-transition` marker is on
+  `document.documentElement` (see
+  [View Transitions](#view-transitions-through-wrapupdate)), the blur is off;
+  the translucent tint stays. The blur returns at once when the marker goes,
+  with no transition: a Toast transition that starts while a CSS transition
+  runs crashes Chromium inside an iframe, such as the Storybook preview.
+- Forced-colors mode keeps a background's alpha, so it turns the glass off:
+  the surface is the opaque system `Canvas` and the backdrop filter is `none`,
+  so the page never shows through behind the Toast's text.
+
+## Accessibility
+
+- Preserve React Aria Toast semantics: its documentation describes the Toast as
+  a non-modal dialog and ToastContent as an alert message. Add no level-specific
+  role, live region, or announcement priority.
+- Render CloseButton as a sibling after ToastContent so screen readers meet the
+  title and description first. Its accessible name describes the action and its
+  target (for example "Dismiss notification"), not the icon, and is the string
+  supplied by the application passed as `aria-label`, which overrides the
+  localized label from the `slot="close"` context. Add no visible label copy and
+  no `aria-labelledby`; the icon is decorative and never contributes to the
+  name. Tab reaches the control and Enter and Space activate it, using the
+  keyboard and focus-visible behavior CloseButton inherits from Button.
+- The resolved `closeLabel` must be a meaningful, non-empty name. The type
+  system cannot catch an empty one, so in development it throws (see
+  `closeLabel`); in production it passes through unchanged with no fallback.
+- The icon takes the level text color through inherited `currentColor`. It must
+  reach at least 3:1 contrast against each level surface in the default and
+  focus-visible states, in light and dark themes, and the control must remain
+  visible and operable in forced-colors mode. The Toast container's `color` must
+  be set to the level content color for this to hold.
+- **Focus-visible ring inside the clipped Toast.** Button draws the shared focus
+  ring (`colors.focus.ring` at `focus.ring.width`, offset by `focus.ring.offset`)
+  as an outline outside the control's border box, without changing the control's
+  size. Toast requires only that the CloseButton's whole ring lies inside the clip
+  on all four sides, which it achieves by insetting the control from the top and
+  inline-end edges (Layout); the clip is applied by the Toast container only and
+  no Toast CSS hides, recolors, or restyles the ring; the ring keeps at least 3:1
+  contrast against each level surface in light and dark; and the ring remains
+  visible in forced-colors mode.
+- **Focus ring of the Toast and the region.** React Aria's Toast (a focusable
+  dialog) and region (a focusable landmark, reached with `F6`) are focusable. Each
+  draws the shared focus ring on `:focus-visible`:
+  `outline: focus.ring.width solid colors.focus.ring` with
+  `outline-offset: focus.ring.offset`. Neither defines a Toast or region focus
+  token. The Toast's ring is drawn outside its border box, so the Toast's own
+  `overflow` clip, which cuts only descendants, does not cut it.
+- When a Toast closes, follow React Aria focus behavior: focus moves to the next
+  Toast when one remains and returns to its prior location when the last Toast
+  closes. Add no custom focus management.
+- Do not rely on color alone to communicate a level. Check text and essential
+  non-text contrast in light and dark themes, and preserve meaning and controls in
+  forced-colors mode.
+- **Motion.** The slide-in, the fade-out, the reflow, and any other Toast motion
+  are non-essential: no meaning, state, or control depends on them, and a Toast
+  that appears and disappears at once in place is fully equivalent. The Toast must
+  not become operable or focusable only after the animation ends, and the
+  slide-in must not produce horizontal page scrolling or a scrollbar. The fading
+  image is a non-interactive snapshot that is not part of the accessibility tree,
+  and the Toast's element is already removed from the DOM when it plays, so React
+  Aria's focus handling and announcements are unaffected.
+- **View Transition.** The transition changes when the DOM changes, not what
+  React Aria does: announcement, focus movement and restoration when a Toast
+  closes, timer pause on hover and focus, and `F6`/`Shift+F6` behave as without
+  it.
+
+## Public API
+
+Toast is an internal item in the ToastRegion composition. It has no standalone
+props, is not exported from any entry, and receives the resolved close label
+internally. The family's public API is named exports only (no default exports):
+
+- `ToastRegion` and `ToastRegionProps` (see
+  [`ToastRegion.spec.mdx`](../ToastRegion/ToastRegion.spec.mdx)), whose required
+  `closeLabel: string` is the default accessible name for every close control in
+  the region and whose optional `offsetTop: string` sets the top offset; and
+- the service functions `displayToast`, `closeToast`, and `closeAllToasts`, and
+  their types, described in Service API.
+
+### Entries and imports
+
+| Entry                                      | Named exports                                                                                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@jbcazaux/robe-ui` (root)      | `ToastRegion`, `displayToast`, `closeToast`, `closeAllToasts`, and types `ToastRegionProps`, `ToastLevel`, `ToastData`, `DisplayToastOptions` |
+| `@jbcazaux/robe-ui/ToastRegion` | `ToastRegion`, and type `ToastRegionProps`                                                                                                    |
+| `@jbcazaux/robe-ui/Toast`       | `displayToast`, `closeToast`, `closeAllToasts`, and types `ToastLevel`, `ToastData`, `DisplayToastOptions`                                    |
+
+The Toast item component is exported from none of these entries. The source index
+files are `src/index.ts` (which re-exports by name from `./components/ToastRegion`
+and `./components/Toast`), `src/components/ToastRegion/index.ts`, and
+`src/components/Toast/index.ts`. A Toast displayed through any entry appears in a
+`ToastRegion` imported from any other, because all entries share one queue.
+
+```tsx
+// Root entry
+import {
+  ToastRegion,
+  displayToast,
+  closeToast,
+  closeAllToasts,
+} from '@jbcazaux/robe-ui'
+import type {
+  ToastRegionProps,
+  ToastLevel,
+  ToastData,
+  DisplayToastOptions,
+} from '@jbcazaux/robe-ui'
+
+// Subpath entries
+import { ToastRegion } from '@jbcazaux/robe-ui/ToastRegion'
+import {
+  displayToast,
+  closeToast,
+  closeAllToasts,
+} from '@jbcazaux/robe-ui/Toast'
+```
+
+### Types
+
+- `ToastLevel`: `'error' | 'information' | 'success' | 'warning'`, exported
+  from the package root and Toast subpath.
+- `ToastData`: the toast object passed to `displayToast`. The whole object is the
+  queued content, so the queued Toast item type has the same shape.
+- `DisplayToastOptions`: the options object passed to `displayToast`. `timeout`
+  and `onClose` are queue options, not content; neither they nor `closeLabel`
+  change the returned key.
+
+### `ToastData` fields
+
+| Prop          | Type                                                 | Default | Description                                                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `level`       | `'error' \| 'information' \| 'success' \| 'warning'` | none    | Required. Selects styling only.                                                                                                                                                                              |
+| `title`       | `string`                                             | none    | Required. The Toast title.                                                                                                                                                                                   |
+| `description` | `string`                                             | none    | Optional description.                                                                                                                                                                                        |
+| `closeLabel`  | `string`                                             | none    | Optional. Overrides ToastRegion's `closeLabel` as the close control's accessible name for this Toast only. Plain `string`; in development an empty or whitespace-only supplied value throws before queueing. |
+
+### `DisplayToastOptions` fields
+
+| Prop      | Type         | Default | Description                                                                                                                                                       |
+| --------- | ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `timeout` | `number`     | `5000`  | Auto-dismiss delay in milliseconds, passed through unchanged. `0` disables auto-dismiss.                                                                          |
+| `onClose` | `() => void` | none    | Runs exactly once when the Toast is closed by the user, by timeout, by `closeToast`, or by `closeAllToasts`, even if it throws (the Toast is then still removed). |
+
+## Service API
+
+The family service is implemented in `src/components/Toast/toast-service.ts` with
+named exports only (no default export) and is re-exported from the entries above.
+Semantics are specified in Behavior.
+
+| Export           | Type                                                                                                                                                                                               | Default                  | Description                                                                                                                                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `displayToast`   | `(toast: { level: 'error' \| 'information' \| 'success' \| 'warning'; title: string; description?: string; closeLabel?: string }, options?: { timeout?: number; onClose?: () => void }) => string` | `options.timeout = 5000` | Calls the shared queue's `add(toast, { timeout, onClose })`, passes `options.timeout` unchanged, forwards `options.onClose`, and returns the queue key. A supplied `toast.closeLabel` overrides ToastRegion's `closeLabel` for that Toast only.  |
+| `closeToast`     | `(key: string) => void`                                                                                                                                                                            | none                     | Closes the Toast with that key through the shared queue; its `onClose` runs. Unknown or already closed key, and the key whose `onClose` is running, are no-ops. A throwing `onClose` still removes the Toast and the error propagates unchanged. |
+| `closeAllToasts` | `() => void`                                                                                                                                                                                       | none                     | Closes every queued Toast individually over a snapshot of keys, oldest first, running each `onClose` once; rethrows the first error unchanged after all are processed; skips the running key when called from an `onClose`; no-op when empty.    |
+
+## Token contract
+
+### Toast tokens
+
+The Toast aliases in `tokens/components.json` reuse Alert's semantic status
+surfaces. The `information` level keeps the existing informational feedback
+surface and foreground in each theme. Alert and Toast share
+`colors.feedback.information.content` outside the public `ContentColor` palette.
+It aliases `colors.blue.700` in light and `colors.blue.300` in dark, giving
+6.63:1 and 8.84:1 against `colors.surface.information` respectively.
+
+| Token                                 | Alias                                           | Role                                                                                                                                                          |
+| ------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toast.error.background`              | `colors.glass.error`                            | Error glass surface: `colors.surface.error` at 84% opacity.                                                                                                   |
+| `toast.error.background-opaque`       | `colors.surface.error`                          | Opaque error surface, the fallback without glass.                                                                                                             |
+| `toast.information.background`        | `colors.glass.information`                      | Informational glass surface: `colors.surface.information` at 84% opacity.                                                                                     |
+| `toast.information.background-opaque` | `colors.surface.information`                    | Opaque informational surface, the fallback without glass.                                                                                                     |
+| `toast.warning.background`            | `colors.glass.warning`                          | Warning glass surface: `colors.surface.warning` at 84% opacity.                                                                                               |
+| `toast.warning.background-opaque`     | `colors.surface.warning`                        | Opaque warning surface, the fallback without glass.                                                                                                           |
+| `toast.success.background`            | `colors.glass.success`                          | Success glass surface: `colors.surface.success` at 84% opacity.                                                                                               |
+| `toast.success.background-opaque`     | `colors.surface.success`                        | Opaque success surface, the fallback without glass.                                                                                                           |
+| `toast.backdrop.blur`                 | `glass.blur`                                    | Blur of what is behind a glass Toast (24 px).                                                                                                                 |
+| `toast.backdrop.saturation`           | `glass.saturation`                              | Saturation of what is behind a glass Toast (1.8).                                                                                                             |
+| `toast.spacing.padding-block`         | `dimensions.12`                                 | Top and bottom padding of `ToastContent`.                                                                                                                     |
+| `toast.spacing.padding-inline`        | `dimensions.16`                                 | Left padding of `ToastContent` only (no right padding).                                                                                                       |
+| `toast.spacing.title-description-gap` | `dimensions.4`                                  | Gap between title and description.                                                                                                                            |
+| `toast.spacing.content-close-gap`     | `dimensions.8`                                  | Exactly the distance between `ToastContent` and the CloseButton.                                                                                              |
+| `toast.geometry.radius`               | `radius.surface.md`                             | Surface radius (12 px) and the radius at which the Toast clips its contents: the shared radius of container surfaces such as Card, Alert, and the Menu panel. |
+| `toast.geometry.max-width`            | `{size.content.xs}` → `dimensions.360` (360 px) | Maximum width of the Toast surface; a cap only, no minimum or fixed width. Consumed as `--toast-geometry-max-width`.                                          |
+
+- Typography supplies the visible text style and applies the level's documented
+  color mapping. At `information`, the text and close icon use the shared
+  informational foreground through inheritance from the Toast surface, which
+  reads `--colors-feedback-information-content`.
+- `size.content.*` is a semantic `dimension` group in
+  `tokens/semantic/display.json` aliasing shared primitives: `xs`
+  `{dimensions.360}` (360 px), `sm` `{dimensions.408}` (408 px), `md`
+  `{dimensions.640}` (640 px), `lg` `{dimensions.800}` (800 px), `xl`
+  `{dimensions.1024}` (1024 px), `2xl` `{dimensions.1280}` (1280 px), `3xl`
+  `{dimensions.1440}` (1440 px). Toast uses only `xs`. The max-width token syncs
+  to Penpot as a plain `dimension` token. Penpot variant mains carry only the
+  token reference, not the numeric max width; React applies the cap in CSS.
+- Level meaning must remain understandable without color.
+
+### Close control
+
+Toast adds no close-control tokens. CloseButton, through Button `ghost` and
+`small`, owns the close-control styling and focus-visible treatment (the shared
+focus ring). The icon color is inherited `currentColor`, so the Toast container's
+`color` must be set to the level content color. The control is inset from the
+Toast's top and inline-end borders by `focus.ring.width` + `focus.ring.offset`,
+with no Toast-specific token; `content-close-gap` is only the gap between
+`ToastContent` and the control. Do not create Toast-specific Button or
+CloseButton tokens and do not restyle CloseButton with CSS.
+
+### Motion roles
+
+Use the semantic motion roles `motion.enter` (`duration`, `easing`, `count`),
+`motion.exit`, and `motion.reduced` (`$type` `duration`, `cubicBezier`,
+`number`; `motion.reduced.duration` is zero): the slide-in and the reflow use
+`motion.enter`, the fade-out exit uses `motion.exit` for opacity only, and the
+delay of the reflow on remove is `motion.exit.duration`, read from the same
+`:root` custom property. Under reduced motion the delay is
+`motion.reduced.duration` instead. No new motion token role is needed. The
+motion tokens are generated on `:root`, where the transition pseudo-elements
+read them. Motion roles are not synchronized to Penpot.
+
+### Placement, gap, and shadow tokens
+
+| Token                                          | Owner       | `$type`     | Alias / value       | Purpose                                                                                                                                        |
+| ---------------------------------------------- | ----------- | ----------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toast-region.spacing.inset-inline`            | ToastRegion | `dimension` | `{dimensions.12}`   | Right (and, on narrow viewports, left) inset of the Toasts; the end of the slide-in. 12 px.                                                    |
+| `toast-region.spacing.inset-block-start`       | ToastRegion | `dimension` | `{dimensions.12}`   | Default top distance to the topmost Toast when `offsetTop` is not supplied. 12 px.                                                             |
+| `toast-region.spacing.gap`                     | ToastRegion | `dimension` | `{dimensions.8}`    | Vertical gap between stacked Toasts, consumed by the region's flex gap. 8 px.                                                                  |
+| `shadow.floating` (light and dark theme files) | shared      | `shadow`    | see Shadow chain    | Theme-aware shadow of a surface that floats above page content. Two layers (tight contact, soft ambient), stronger or different color in dark. |
+| `toast.elevation.shadow`                       | Toast       | `shadow`    | `{shadow.floating}` | The shadow of the Toast surface; consumed as `--toast-elevation-shadow`.                                                                       |
+
+- **Gutter and gap.** The three ToastRegion rows alias the primitive directly,
+  as `toast.spacing.padding-block` does; there is no semantic dimension role for
+  12 px and none is added, and the gap does not bind to `dimensions.sm`. They are
+  region placement and stacking, so ToastRegion owns exactly these three tokens.
+- **Naming.** Paired sides are named logically (`padding-inline`,
+  `padding-block`), and one value serves left and right, so a single
+  `inset-inline` token is used; the top default is `inset-block-start`. Generated
+  custom properties: `--toast-region-spacing-inset-inline`,
+  `--toast-region-spacing-inset-block-start`, `--toast-region-spacing-gap`.
+  Penpot sync: the inset names sync as plain `dimension` tokens;
+  `toast-region.spacing.gap` matches the translator's `.gap` rule and syncs as a
+  Penpot `spacing` token.
+- **The top offset is not a token.** The `offsetTop` prop replaces the default
+  token at runtime and is the single sanctioned runtime value in the family (see
+  [ToastRegion](../ToastRegion/ToastRegion.spec.mdx)).
+- **Shadow chain.**
+  1. Semantic, theme-aware role `shadow.floating`, `$type: shadow` (a DTCG
+     composite), in both `tokens/semantic/light.json` and
+     `tokens/semantic/dark.json` (each has a `shadow` group). It is a shared role,
+     reusable by other floating surfaces, and theme-aware because the color and
+     strength that read as elevation on a light surface differ on a dark one.
+  2. Component token `toast.elevation.shadow` → `{shadow.floating}`,
+     `$type: shadow`, in `tokens/components.json`. Consumed as
+     `--toast-elevation-shadow`.
+  3. Values: an array of two layers, both with zero `offsetX` and zero `spread`.
+     The contact layer has `offsetY` `{dimensions.2}` and `blur`
+     `{dimensions.4}`; the ambient layer has `offsetY` `{dimensions.12}` and
+     `blur` `{dimensions.32}`. In light the contact layer is
+     `{colors.alpha.neutral-950.8}` and the ambient layer
+     `{colors.alpha.neutral-950.12}`; in dark they are `{colors.alpha.black.40}`
+     and `{colors.alpha.black.60}`. Penpot cannot store a negative blur or spread, so
+     shadow blur and spread must be at least 0. The Penpot token translator maps
+     DTCG `shadow` to Penpot's native shadow type.
+- Toast consumes the shadow only through `--toast-elevation-shadow` on the Toast
+  surface.
+
+## Required examples
+
+All stories live in `Toast.stories.tsx` under the single title `Components/Toast`
+(Toast and ToastRegion). Every story includes the existing design-system Button
+and the story's ToastRegion: activating the trigger Button calls `displayToast`
+and the queued Toast appears in that region. Do not invent a Button variant or
+visual treatment; the trigger Button is unrelated to the CloseButton close
+control. Label strings in stories are example application-supplied text. The
+ToastRegion-specific baseline stories (region `closeLabel`, both labels, empty and
+populated region, queue order) are in the ToastRegion specification.
+
+- One Toast for each level, with a required title and optional description, and
+  the level-to-`textColor` mapping.
+- An informational Toast requested through
+  `displayToast({ level: 'information', title: 'Changes are syncing' })`.
+- A title-only Toast and a Toast with both title and description.
+- Default timeout, a caller-supplied `options.timeout`, and `options.timeout` of
+  `0`.
+- Several queued Toasts demonstrating queue order without level priority.
+- A `closeToast` example: a trigger Button displays a Toast and keeps the returned
+  key, and a second Button calls `closeToast(key)`.
+- A `closeAllToasts` example: Buttons display several Toasts and a Button calls
+  `closeAllToasts()`.
+- An `options.onClose` example showing the callback running on user close, on
+  timeout, and through `closeToast` and `closeAllToasts`.
+- The CloseButton close control, named by the resolved `closeLabel`, on each level
+  surface; light theme, dark theme, forced-colors mode, and reduced-motion
+  preference.
+- A story whose ToastRegion supplies `closeLabel` and whose Toasts omit a
+  per-toast value, and one where a `displayToast` call supplies its own
+  `closeLabel`, naming that Toast by the override while other Toasts keep the
+  region default.
+- An empty region with no Toasts, and the region populated by each level.
+- Layout: a title-only Toast, a Toast with title and description, and a Toast
+  whose text wraps to several lines, each showing the CloseButton inset from the
+  top-right and aligned to the top; and the CloseButton in its focus-visible,
+  hovered, and pressed states on each level surface, in light theme, dark theme,
+  and forced-colors mode, with the rounded corner visible.
+- Maximum width: a Toast in a container wider than `toast.geometry.max-width`,
+  capped at the token value, and the same Toast in progressively narrower
+  containers, shrinking with its container with its text wrapping.
+- Slide-in and fade-out: the trigger Button displays a Toast sliding in and
+  closing (CloseButton, timeout, `closeToast`) fades it out in place; for a
+  title-only Toast, a Toast with a description, and a Toast at the cap, in light
+  and dark themes. A story or play check renders the same Toasts under
+  `prefers-reduced-motion: reduce`, and shows the fallback (no
+  `document.startViewTransition`).
+- Stacking and reflow: several queued Toasts showing the newest on top, a new
+  Toast pushing older ones down, and closing one in the middle, which fades in
+  place first and only then do those below move up. A second Toast displayed
+  before the first one's enter has finished is shown too.
+- Unlimited Toasts: buttons display enough Toasts to extend below the viewport
+  (no cap, no scrolling, no "more" indicator), with a Button calling
+  `closeAllToasts()`.
+- Page interactivity during a transition: a story or play check that tries a click
+  on the Toast CloseButton, a click on a page Button, and a Tab keypress while a
+  Toast transition runs, and an application View Transition that runs with no
+  Toast transition, showing it unaffected by the Toast family's rules.
+- Top offset: a fixed application header supplied to the region through
+  `offsetTop` as a CSS length and as `var(--app-header-height)` defined on the
+  document root, showing the Toasts below the header, not covering it, with the
+  header still operable; and the default (no `offsetTop`).
+- Narrow and wide viewports: the region below 384 px with the Toast full width
+  between the gutters, at exactly 384 px, and at a wide width with the Toast
+  capped and aligned to the right inset.
+- Right-to-left: the Toast row mirrors while the region stays top-right.
+- Shadow: the Toast on a page background in light and dark themes on each level
+  surface, and in forced-colors mode, showing the Toast still perceivable without
+  the shadow.
+
+## Documentation
+
+`Toast.docs.mdx` is the docs page for the `Components/Toast` entry, attached to
+the stories with `<Meta of={...} />`. It explains, with example code and embedded
+stories:
+
+- mounting `ToastRegion` once in the application, with its required `closeLabel`;
+- importing and using `displayToast` (root and subpath imports), including the
+  returned key and the toast object fields;
+- `closeToast(key)` and `closeAllToasts()`, including that `closeAllToasts` closes
+  oldest first, what happens when an `onClose` throws (the Toast is still removed;
+  `closeToast` propagates the error, and `closeAllToasts` closes the remaining
+  Toasts and then rethrows the first error), and that a `closeToast` call for the
+  same key from inside its own `onClose` is a no-op;
+- `options.timeout` (default 5000, `0` disables auto-dismiss) and
+  `options.onClose`;
+- the per-toast `closeLabel` override of the region default, and that
+  application-supplied labels must be meaningful and non-empty;
+- that the Toast item component is internal and is not imported;
+- placement and motion: the slide-in enter and the fade-out exit (no movement),
+  that on remove the remaining Toasts move up only after the fade has ended, that
+  a second Toast displayed during the first one's enter may interrupt it or let it
+  continue below the new Toast, the top-right placement with the newest Toast on
+  top, the 12 px insets, the `offsetTop` prop and how to supply a header height
+  (a `var(...)` value must be defined on `:root`, `html`, or `body`; a value
+  defined only on a nested wrapper falls back to the default 12 px top inset; an
+  invalid length makes the browser drop `top`; the component does not validate
+  it), the 8 px gap between stacked Toasts, that visible Toasts are unlimited so
+  the application must not queue excessively (and can use `closeAllToasts`), the
+  View Transition animation with its fallback and reduced-motion behavior,
+  including that the document-level rules apply only while a Toast transition
+  runs, that `closeAllToasts` produces one transition per Toast and a later one
+  may skip the previous animation, and that the page (including the Toast
+  CloseButton) is not interactive for the duration of a transition;
+- that the region sets no `z-index` (there is no `z-index` token), so its
+  stacking relative to application elements with a positive `z-index` is the
+  application's responsibility;
+- that in a right-to-left context the Toast row mirrors (the CloseButton is at
+  the left) while the region stays top-right;
+- that the Toast and region show the shared focus ring.
+
+## Required checks
+
+Checks use resolved token values rather than literals. The checks for the
+region's `closeLabel` resolution, placement, stacking, widths, gap, unlimited
+Toasts, and `offsetTop` are in the ToastRegion specification.
+
+### Service, `onClose`, and queue
+
+- `displayToast` returns the queue key; default `options.timeout` is 5000;
+  supplied values including `0` pass unchanged, with zero producing no
+  auto-dismiss. There is no positional `timeout` argument.
+- Type-check that `displayToast` accepts all four `ToastLevel` literals and
+  rejects `info` and unrestricted strings.
+- `options.onClose` runs exactly once when the Toast is closed by each of: the user
+  (activating the CloseButton), timeout, `closeToast(key)`, and `closeAllToasts()`.
+  A Toast displayed without `onClose` closes normally.
+- `onClose` re-entrancy (same key): with Toasts A, B, C queued and A's `onClose`
+  calling `closeToast(keyA)`, closing A (by `closeToast(keyA)`, by
+  `closeAllToasts()`, by the CloseButton, and by timeout) runs A's callback exactly
+  once, the inner call is a no-op that does not throw or recurse, and afterwards A
+  is removed and B and C are untouched (still queued and rendered, in order,
+  `onClose` not run). Repeat with A in each queue position (oldest, middle,
+  newest), because React Aria's removal index depends on position.
+- `onClose` re-entrancy (different key): with A's `onClose` calling
+  `closeToast(keyB)`, B's `onClose` runs once and B is removed, and A is also
+  removed exactly once; C stays queued. This holds when B is older and when B is
+  newer than A. A test that lets React Aria's `close(key)` call the callback
+  without close interception fails the case where B is newer.
+- `closeAllToasts()` called from inside a Toast's `onClose` (A running, with B and
+  C queued): B and C are closed oldest first and each `onClose` runs once, A's
+  callback is not run a second time, A is removed once its callback returns,
+  nothing recurses, and no `onClose` runs twice even if an outer `closeAllToasts`
+  snapshot also contains B and C.
+- `displayToast` called from inside a Toast's `onClose` leaves the new Toast
+  queued, the closing Toast is removed, and no other Toast is removed in its place.
+- `closeToast(key)` closes and removes that Toast and the remaining Toasts keep
+  their order. `closeToast` with an unknown or already closed key is a no-op that
+  does not throw and runs no `onClose`.
+- `closeAllToasts()` on an empty queue is a no-op and does not throw. With several
+  queued Toasts it closes all and runs every `onClose` exactly once, including with
+  many queued Toasts (no hidden subset). It does not rely on `clear()`. When an
+  `onClose` calls `displayToast` or `closeToast` during the call, each snapshot
+  Toast's `onClose` still runs exactly once, a Toast added during the call is not
+  closed by it, no `onClose` runs twice, and no snapshot Toast is left queued or
+  removed in place of another.
+- `closeAllToasts` order: with Toasts A, B, C added in that order, each with an
+  `onClose` that records its name, the callbacks run A, B, C; the same with many
+  Toasts, so the order is not that of React Aria's internal queue or of
+  `visibleToasts` (both newest first).
+- `closeAllToasts` with a throwing `onClose` (A, B, C as above, B's callback throws
+  `E`):
+  - All remaining Toasts are processed: C's `onClose` runs although B's threw. This
+    also holds when the first, the last, or the only Toast's callback throws.
+  - The rethrow happens after completion: at the moment the error is observed, A,
+    B, and C callbacks have all run and the queue and region hold none of the three
+    Toasts.
+  - The error thrown is `E` itself (strict identity), including when `E` is not
+    an `Error` instance. `closeAllToasts` returns normally when no callback throws.
+  - Each callback has been called exactly once after `closeAllToasts` throws, and
+    a further `closeAllToasts()` (and `closeToast` with B's key) runs no `onClose`
+    and does not throw.
+  - The throwing Toast is removed: B is no longer queued or rendered. A test that
+    closes with a plain `close(key)` per Toast without close interception, or that
+    uses `clear()`, fails these checks.
+  - Several throwing callbacks (A throws `EA`, C throws `EC`): every Toast is still
+    processed and removed, every `onClose` runs exactly once, and `closeAllToasts`
+    throws `EA`, the first (oldest Toast's), by strict identity; `EC` is not
+    thrown, wrapped, or attached. The same holds with non-`Error` thrown values
+    (for example a string or `null`), and a thrown `undefined` is rethrown rather
+    than treated as "no error".
+  - A Toast added by a throwing callback during the call is not in the snapshot and
+    stays queued.
+- `closeToast(key)` with a throwing `onClose`: the error propagates unchanged (same
+  identity, any thrown value, including `undefined`), the callback ran exactly
+  once, and the Toast is removed (the remaining Toasts keep their order). A later
+  `closeToast(key)`, `closeAllToasts()`, user close, or timeout does not run
+  `onClose` again and does not throw. The same holds when the Toast is closed by
+  the CloseButton or by timeout.
+- `closeToast` and `closeAllToasts` add no custom focus management: focus behavior
+  matches React Aria's when Toasts close.
+- Single queue instance across entries: in the built package output (`dist`,
+  produced by `vite build`), a Toast displayed with `displayToast` imported through
+  the root entry and one displayed through `@jbcazaux/robe-ui/Toast` both appear
+  in a `ToastRegion` rendered from `@jbcazaux/robe-ui/ToastRegion`;
+  `closeAllToasts` and `closeToast` imported through one entry close Toasts
+  displayed through the other and their `onClose` callbacks run. This is verified
+  with a test that resolves the three entries the way a consumer does (the package
+  `exports` subpaths, or the built `dist/index.js`, `dist/Toast/index.js`, and
+  `dist/ToastRegion/index.js`) and runs after `vite build`. A source-level test
+  that imports the three `index.ts` files and checks the same behavior is also
+  required.
+- Exports: the root entry exports `ToastRegion`, `displayToast`, `closeToast`,
+  `closeAllToasts` and the types `ToastRegionProps`, `ToastLevel`, `ToastData`, and
+  `DisplayToastOptions`; `@jbcazaux/robe-ui/Toast` exports the service functions
+  and service types; `@jbcazaux/robe-ui/ToastRegion` exports `ToastRegion` and
+  `ToastRegionProps`. All are named exports with no default export. The Toast item
+  component is not exported from any entry or from `src/index.ts`.
+
+### Content, `closeLabel`, and accessibility
+
+- Title is required and rendered; description is optional; every level is
+  preserved without changing queue order or React Aria announcement behavior.
+- React Aria announcement, hover/focus timer pause, close behavior, focus movement,
+  and focus restoration are preserved.
+- Toast renders `<CloseButton slot="close" aria-label={closeLabel} />` after
+  ToastContent and does not render Button, a Button variant or size, or `CloseIcon`
+  for the close control. The resolved `closeLabel` passed as `aria-label` overrides
+  the slot context's label and names the control; the icon contributes no name. The
+  control dismisses the Toast and works with Enter and Space.
+- Region-side `closeLabel` checks (default label, per-toast override, precedence,
+  `aria-label` reaching the close button instead of the slot label or a
+  hard-coded string, plain-`string` type shape, and the empty-label development and
+  production rendering cases) are in the ToastRegion specification.
+- `closeLabel` in the toast object does not change the returned key, the default
+  `options.timeout` of 5000, `options.timeout` pass-through (including `0`), or
+  `options.onClose` behavior; the queued Toast item type includes
+  `closeLabel?: string`.
+- Empty `closeLabel` in `displayToast`, development
+  (`process.env.NODE_ENV !== 'production'`): a per-toast `closeLabel` of `''` or a
+  whitespace-only value such as `'   '` throws an `Error` whose message names
+  `closeLabel`; nothing is queued, no key is returned, and no `onClose` runs.
+  Surrounding whitespace around a non-empty label does not throw and the label is
+  passed through unchanged.
+- Empty `closeLabel` in `displayToast`, production
+  (`process.env.NODE_ENV === 'production'`, set for the test and read at call
+  time): an empty or whitespace-only per-toast value does not throw and the Toast
+  is queued; rendering passes that exact string unchanged as `aria-label`, with no
+  fallback to the region default and no substituted wording.
+- The inherited icon color reaches at least 3:1 contrast against each level surface
+  in the default and focus-visible states, in light and dark themes, and the
+  control remains visible and operable in forced-colors mode.
+- The `Text` title and description slots retain their React Aria associations;
+  nested Typography renders each value with its specified variant, `sm` size,
+  level-mapped `textColor`, and `ui` scale (not `fluid`).
+- The `information` level keeps the existing informational surface and
+  foreground in both themes. Check computed foreground for the title,
+  description, and close icon, their contrast on the rendered surface, and the
+  same React Aria announcement and dismissal behavior as the other levels.
+- Reduced motion uses the zero-duration `motion.reduced` role and keeps the Toast
+  perceivable and operable.
+- Focus ring: the Toast and the region, when keyboard focused (the region with
+  `F6`), show the shared focus ring; a static check of the Toast and ToastRegion
+  stylesheets finds the shared ring declaration on `:focus-visible` and no Toast or
+  region focus token.
+- Direction and stacking: in a right-to-left context the Toast row mirrors (the
+  CloseButton is at the left of the Toast, at the top) while the region stays
+  physically top-right; the region's CSS contains no `z-index`.
+
+### Layout, width, and clipping (real layout engine)
+
+Assert measured geometry from the rendered Toast using resolved token values.
+
+- The Toast container has zero padding. The CloseButton is aligned to the top of the
+  row, including in a Toast taller than the CloseButton, and is inset from the
+  Toast's top and inline-end edges by `focus.ring.width` + `focus.ring.offset`.
+- `ToastContent` has top and bottom padding equal to `toast.spacing.padding-block`,
+  left padding equal to `toast.spacing.padding-inline`, and zero right padding.
+- The distance from the right edge of `ToastContent` to the left edge of the
+  CloseButton equals `toast.spacing.content-close-gap`, and the title and
+  description are separated by `toast.spacing.title-description-gap`.
+- A title-only Toast's height equals its text height plus twice
+  `toast.spacing.padding-block`, equals the height of `ToastContent`, and is not
+  changed by the CloseButton. The Toast declares no minimum height.
+- Maximum width, using the resolved value of `toast.geometry.max-width`:
+  - In a container wider than the token value, the Toast's measured width equals
+    the token value and never exceeds it, including with long unbroken or
+    multi-line title and description text.
+  - In a container narrower than the token value, the measured width equals the
+    container's available width, does not overflow it, and the text wraps within the
+    Toast.
+  - The Toast sets no fixed and no minimum width.
+  - `toast.geometry.max-width` resolves to `{size.content.xs}`.
+- Clipping at the rounded corner (light and dark themes, each level; needs a browser
+  that paints, not a DOM-only test):
+  - The Toast clips its contents at `toast.geometry.radius`, and nothing of the
+    CloseButton's hovered or pressed surface is painted outside the rounded
+    top-right corner.
+  - With the CloseButton keyboard-focused, its focus-visible ring is not clipped
+    along the top and right edges, in both themes and in forced-colors mode. The
+    check confirms that Toast adds no `overflow` clipping or inset that hides the
+    ring.
+  - Ring contrast against the level surface is at least 3:1 in this clipped
+    composition.
+
+### Motion, View Transitions, and shadow (real browser that paints, runs animations, and supports `document.startViewTransition`)
+
+- **Enter starts fully off-screen, Toast and shadow:** at the first frame of the
+  enter animation the Toast's bounding box lies entirely at or beyond the viewport's
+  right border and its shadow is also entirely beyond the border: no pixel of the
+  Toast or its shadow is inside the viewport. It is checked for a short Toast, a
+  Toast at the `toast.geometry.max-width` cap, and a narrow viewport where the Toast
+  fills the container, in the light and dark themes, on each level surface. The
+  shadow half is checked on the painted first frame (a screenshot of the strip at
+  the right border against the page background), because a composite shadow's
+  extent is not readable from CSS; the check fails on any visible shadow pixel. The
+  start translation is also checked structurally: it does not depend on the shadow's
+  blur and is not a raw design distance.
+- **Enter ends at the resting position:** after the enter ends the Toast's right
+  edge is exactly `toast-region.spacing.inset-inline` from the viewport's right
+  border and the Toast has no remaining transform.
+- **Exit fades out in place, no movement:** on close by each route (CloseButton,
+  timeout, `closeToast`, `closeAllToasts`), read from the running animations of the
+  closed Toast's `::view-transition-old(<name>)`:
+  - its opacity goes from 1 to 0 over the resolved `motion.exit.duration`, with the
+    resolved `motion.exit.easing` and `motion.exit.count` (the easing curve is not
+    asserted frame by frame);
+  - the animation's keyframes change `opacity` only: no `transform`, `translate`,
+    `scale`, width, or height property is animated for the closed Toast, in any
+    frame;
+  - the Toast stays in its position during the fade: its group has no position or
+    size animation and its image occupies the same rectangle in every sampled frame;
+  - the exit does not end beyond the viewport's right border.
+- **Uses the motion roles:** the durations, timing functions, and iteration counts
+  of the running transition animations equal the resolved `motion.enter` roles for
+  the enter and the `motion.exit` roles for the exit fade (read from the running
+  animations and the generated custom properties, not literals); the reflow
+  animation of the remaining Toasts uses the `motion.enter` roles (duration and
+  easing), for an add and a remove alike, with an `animation-delay` of zero on an
+  add and equal to the resolved `motion.exit.duration` on a remove; no browser
+  default timing or easing appears.
+- **Only the slide moves it, only the fade changes opacity:** during the enter the
+  Toast's width, height, vertical position, opacity, and DOM order do not change,
+  and during the exit its width, height, position, and DOM order do not change; no
+  horizontal page scrollbar appears.
+- **Fade first, then reflow on remove:** closing the middle Toast of three (a single
+  `closeToast`, so one transition), sampling the running animations and the bounding
+  boxes of the remaining Toasts' groups:
+  - During the fade the remaining Toasts have not moved: at every sampled time from
+    the start up to the resolved `motion.exit.duration` the group of each remaining
+    Toast occupies its old rectangle.
+  - The reflow animation of each remaining Toast's group has a delay equal to the
+    resolved `motion.exit.duration`, a duration equal to the resolved
+    `motion.enter.duration`, and the resolved `motion.enter.easing`; no group has
+    moved at any time earlier than the exit duration.
+  - No overlap: at no sampled time is the closed Toast's image still visible
+    (opacity above 0) while a remaining Toast's group is displaced.
+  - The transition's `finished` settles at or after the exit duration plus the
+    reflow duration (allowing the browser's frame tolerance).
+  - After the transition settles, the remaining Toasts keep their DOM order and end
+    at their new positions (each consecutive pair separated by
+    `toast-region.spacing.gap`, the first at the top offset).
+  - Add is not delayed: displaying a Toast while another is shown produces a
+    transition in which the pushed-down Toast's reflow animation has a delay of zero
+    and runs together with the new Toast's slide-in; the marker value is `add` and
+    `remove` respectively.
+  - The group of a remaining Toast holds its old rectangle while the delay runs, in
+    each engine of the project's browser setup that supports
+    `document.startViewTransition`.
+- **Stacking and interrupted enter (tolerant):** with Toast A displayed and Toast B
+  displayed before A's enter has finished, after all transitions have settled B is on
+  top at the top offset and A is directly below it, separated by
+  `toast-region.spacing.gap`, at the resting right inset, with DOM order B then A and
+  no remaining transform on either. Intermediate frames are not asserted. The same
+  final-state assertion applies to three or more Toasts displayed in quick
+  succession.
+- **Rest of the page unchanged:** the page outside the Toasts is pixel-identical
+  before, during (compared with a no-transition render), and after a transition.
+- **Scope marker and cleanup (spy on `document.startViewTransition`):**
+  - The marker on `document.documentElement` is absent before any Toast transition
+    and is already present at the moment `startViewTransition` is called.
+  - It is absent after the transition's `finished` promise has settled, for a
+    transition that completes, one skipped because another transition started, one
+    whose update callback throws, and when `startViewTransition` throws
+    synchronously (the Toast is then updated with no animation). The in-flight count
+    is back to zero in every case.
+  - With `closeAllToasts()` over N Toasts the marker stays set until the last
+    transition has settled and is absent afterwards.
+  - Every `::view-transition-*` selector in the Toast family's CSS requires the
+    marker (a static check of the stylesheet), including the root cross-fade
+    neutralization.
+  - Outside a Toast transition, an application's own `document.startViewTransition`
+    runs with its root pseudo-elements animated as the browser or application define
+    them (not neutralized by the Toast family).
+- **Names:** each rendered Toast has a unique non-`none` `view-transition-name`
+  derived from its key.
+- **Action and call counts (spy on `document.startViewTransition`):** `displayToast`
+  causes one transition for the `'add'` update; `closeToast` with a known key causes
+  one for `'remove'`; `closeToast` with an unknown, already closed, or re-entrant
+  key causes none; `closeAllToasts()` over N queued Toasts causes N, one per Toast,
+  oldest first; no `'clear'` update ever occurs.
+- **Timing unchanged:** with transitions enabled, `onClose` has run, its error has
+  propagated, and the key is untracked before `closeToast` returns; the Toast is no
+  longer queued at that point, and its element is gone once the transition's update
+  callback has run. All the close, `onClose`, re-entrancy, throwing-callback, and
+  ordering checks above pass with transitions enabled and disabled. A timeout check
+  measures from the Toast's mount.
+- **Fallback:** with `document.startViewTransition` undefined, a Toast is in the DOM
+  at its resting position after one microtask following `displayToast` (checks await
+  it) and out of the DOM after one microtask following close. No transition
+  pseudo-element exists, nothing throws, and every queue, timer, announcement, focus,
+  and dismissal check passes.
+- **Behavior unchanged:** React Aria's announcement, hover/focus timer pause, focus
+  movement and restoration (the focused CloseButton's Toast closing moves focus to
+  the next Toast or back to the prior location), `F6`/`Shift+F6`, and dismissal
+  checks pass with the animation enabled; the timeout is not altered by it.
+- **Last Toast:** after the exit of the last Toast ends, the region element is gone
+  from the DOM and a Toast displayed afterwards enters correctly; the exit of the
+  last Toast plays; and focus is restored as React Aria does without the transition,
+  never lost to the document body.
+- **Page interactivity during a transition** (every engine of the project's browser
+  setup that supports `document.startViewTransition`): while a Toast transition runs,
+  attempt a pointer click on a Toast's CloseButton, a pointer click on a page Button,
+  and a keyboard Tab and Enter/Space on the CloseButton. Record whether each reached
+  its target, the engine and version, and the measured duration. The check records
+  rather than passes or fails; a non-interactive page is documented as a
+  consequence.
+- **`closeAllToasts` burst:** the result of closing N Toasts is recorded, not
+  asserted; the check asserts the DOM end state (all Toasts removed, marker cleared)
+  and that every `onClose` ran once.
+- **Reduced motion:** with `prefers-reduced-motion: reduce`, the Toast is at its final
+  position at the first rendered frame, no intermediate off-screen position is ever
+  rendered, on exit it disappears at once in place with no fade, the remaining Toasts
+  jump to their final positions at once with no delay and no intermediate position,
+  the computed durations are the resolved `motion.reduced.duration` (zero), the
+  reflow delay is read as `motion.reduced.duration` and not as the non-zero
+  `motion.exit.duration`, and the Toast is perceivable and operable.
+- **No raw values:** the Toast and region CSS contain no raw pixel distance,
+  duration, easing, or iteration value for the slide-in, the fade-out, or the reflow
+  (the fade's opacity endpoints 1 and 0 are the only literals): the slide-in start
+  offset is `calc(100vw + 100%)` and the motion values come only from the `motion.*`
+  custom properties.
+- **Shadow:** the Toast surface's computed `box-shadow` comes from
+  `--toast-elevation-shadow` in both themes, has two layers, and differs between light
+  and dark only through the token's theme resolution; the component CSS contains no
+  raw shadow value; the shadow follows `toast.geometry.radius` and is not clipped by
+  the region or its list; it is absent from the forced-colors rendering without
+  affecting the Toast's operability or the visibility of its content and CloseButton.
+  A Storybook forced-colors check records, for each level, whether the Toast's
+  boundary is perceivable without the shadow (screenshot and a note); it is not
+  judged pass or fail.
+
+- **Glass:** without a reduced transparency preference, each level surface has
+  the translucent `toast.<level>.background` and a
+  `blur(var(--toast-backdrop-blur)) saturate(var(--toast-backdrop-saturation))`
+  backdrop filter; while the `data-toast-view-transition` marker is set the
+  backdrop filter is `none`, and it returns at once (`transition-duration` is
+  `0s`) when the marker goes. With `prefers-reduced-transparency: reduce` the
+  surface is `toast.<level>.background-opaque` with no backdrop filter. In
+  forced-colors mode the surface is `Canvas` with no backdrop filter. For every
+  level and theme, the text keeps 4.5:1 and the icon and focus ring 3:1 on the
+  glass composited over black and over white.
+
+### Storybook
+
+- A single `Components/Toast` entry in `src/components/Toast/Toast.stories.tsx` and
+  `Toast.docs.mdx` covers Toast and ToastRegion, and the docs page covers every item
+  listed under Documentation.
+- Storybook accessibility checks pass. Check text and essential non-text contrast in
+  both themes and forced-colors mode.
+
+### Visual tests
+
+`Toast.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+Toast is internal to ToastRegion, so each case renders a ToastRegion, adds a
+Toast with `displayToast` and `timeout: 0`, waits for the transitions to settle,
+and screenshots the Toast item itself. The region is portaled into the document
+body, so the screenshot excludes the Toast's shadow.
+
+| Screenshot                        | Toast data and state                                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `toast-{level}-with-description`  | Every `level` (`error`, `information`, `success`, `warning`) with a `title` and a `description`.            |
+| `toast-information-title-only`    | `level: 'information'` with a `title` and no `description`.                                                 |
+| `toast-information-focus-visible` | `level: 'information'` with a `title` and a `description`, with the close control focused with the Tab key. |
+
+## Acceptance criteria
+
+- Toast is a non-form component titled `Components/Toast` (shared with
+  ToastRegion), with stories and docs under `src/components/Toast`. The Toast item
+  has no standalone props, is not exported from any entry or `src/index.ts`, and is
+  not imported or rendered by application code.
+- `displayToast`, `closeToast`, and `closeAllToasts` behave as specified in Behavior
+  and Service API: the signature
+  `(toast: { level; title; description?; closeLabel? }, options?: { timeout?; onClose? }) => string`
+  with no positional `timeout` and `timeout` defaulting to 5000 ms;
+  `closeToast(key: string) => void`; `closeAllToasts() => void` closing every Toast
+  individually, oldest first, over a snapshot, never through `clear()`; `onClose`
+  exactly once on every close route, including when it throws (the Toast is still
+  removed, `closeToast` rethrows unchanged, `closeAllToasts` rethrows the first
+  error after all are processed); same-key re-entrancy is a no-op.
+- Public exports are named only, as listed in Public API, with no build or
+  `package.json` `exports` change. Every entry shares one queue instance, verified
+  against the built output.
+- The close control's accessible name is the per-toast `closeLabel` when supplied,
+  otherwise the ToastRegion `closeLabel`; Toast owns no wording and uses no
+  hard-coded string, React Aria slot label, or localization dictionary. In
+  development an empty or whitespace-only `closeLabel` throws (in `displayToast` and
+  when ToastRegion resolves the label); in production it passes through unchanged; an
+  empty per-toast value never falls back.
+- React Aria owns queue behavior, announcement semantics, timer pausing, dismissal,
+  and focus management; level affects styling only.
+- `displayToast` accepts `error`, `information`, `success`, and `warning` for
+  `level`. Informational Toasts retain their shared informational feedback
+  treatment in both themes.
+- Each Toast has a required title, optional description, and an accessible
+  CloseButton rendered after ToastContent as
+  `<CloseButton slot="close" aria-label={closeLabel} />` without recomposing Button;
+  text uses the `Text` slots with Typography `title`/`content`, `sm`, `scale="ui"`,
+  and the level-to-`textColor` mapping; Toast defines no typography tokens or
+  content-color aliases.
+- Layout, maximum width, and clipping are as specified, including the unclipped
+  focus-visible ring with at least 3:1 contrast.
+- Toast adds no close-control tokens; the inherited icon color has at least 3:1
+  contrast on each level surface in light and dark themes and is usable in
+  forced-colors mode.
+- Placement and stacking are as specified in ToastRegion; motion (slide-in enter,
+  fade-out exit with the `motion.exit` roles and no movement, reflow simultaneous
+  with the slide-in on add and delayed by the resolved `motion.exit.duration` on
+  remove, fallback, reduced motion, and the scope marker) is as specified, with no
+  new motion role or raw value and no change to React Aria behavior or to when
+  `onClose` runs or its error propagates.
+- At the first enter frame the Toast and its shadow lie entirely beyond the
+  viewport's right border, in light and dark, for a short Toast, a Toast at the cap,
+  and the narrow full-width case, using the `calc(100vw + 100%)` start offset with no
+  new token and no raw design value.
+- The two-layer shadow comes from the theme-aware `shadow.floating` token, consumed as
+  `toast.elevation.shadow`.
+- The Toast and the region show the shared focus ring, with no Toast or region focus
+  token.
+- Storybook demonstrates Toast only inside its ToastRegion with an existing Button
+  calling the service, plus `closeToast` and `closeAllToasts` examples, and the docs
+  page explains the items under Documentation.
+
+## Workflow status
+
+The user approved the `information` level specification revision on
+2026-12-03 and the informational feedback mappings on 2026-12-04.
+Penpot token synchronization passed on 2026-12-04 in `02 - Components`,
+with exact catalog parity and no unresolved tokens in either theme.
+The eight Toast variants and revised feedback examples were approved in
+Penpot on 2026-12-04. React implementation is authorized.
+
+Design token set restyle on 2026-12-07: the level surfaces became frosted glass
+(`colors.glass.<level>`, the status surface at 84%) with the opaque
+`toast.<level>.background-opaque` fallback and the shared `glass.blur` and
+`glass.saturation`; the radius moved to `radius.surface.md` (12px) and the
+`shadow.floating` values changed. The Glass surface section describes the new
+behavior, including the blur pause during Toast View Transitions, and unit tests
+cover it. Penpot shows the opaque fallbacks, because it cannot blur a backdrop.

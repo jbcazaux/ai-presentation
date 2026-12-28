@@ -1,0 +1,666 @@
+# Menu
+
+> Revised component contract. The 2026-11-27 header and separator-width request
+> changes the previously approved specification; its affected tokens and Penpot
+> composition require a new review before implementation.
+
+## Component classification
+
+- Participates in HTML forms: **no**. Menu selection is application state; the
+  family renders no form control and submits no value.
+- Storybook title: `Components/Menu`. One Menu family story and documentation
+  file cover the root and seven compound parts; each implementation part lives in
+  its own file under `src/components/Menu/`.
+
+## Purpose and implementation foundation
+
+Menu presents actions and optional selections in a popup, with grouped items,
+submenus, and incremental loading. Use React Aria Components `MenuTrigger`,
+`Popover`, `Menu`, `MenuItem`, `MenuSection`, `SubmenuTrigger`, `MenuLoadMoreItem`,
+`Text`, `Keyboard`, and `Header`. `Menu.Separator` reuses the existing design-system
+`Separator`; loading content uses the existing design-system `Spinner`. React
+Aria owns roles, focus, keyboard interaction, selection, popup dismissal, and
+the loading sentinel. Do not implement a custom ARIA menu or the advanced menu
+trigger features. Autocomplete is outside this component's scope.
+
+The [React Aria Menu documentation](https://react-aria.adobe.com/Menu) defines
+static and dynamic collections, item text slots, section selection, submenus,
+loading, and trigger modes. Installed `react-aria-components@1.22.1` declarations
+in `node_modules/react-aria-components/dist/types/src/Menu.d.ts` confirm the
+part interfaces. Its `dist/private/Menu.js` confirms that Menu renders a `div`
+host with a `menu` role from `useMenu`; MenuSection renders `section`; MenuItem
+renders `div` without `href`; and MenuLoadMoreItem renders its item content only
+while `isLoading` is true. React Aria's empty state is inserted inside a
+`role="menuitem"` wrapper. A minimal React server render with the installed
+package confirmed a Menu with a wrapper around `Separator` renders the two
+items and a separator in order, and a `Collection` plus `MenuLoadMoreItem`
+renders its dynamic item and loading row. These are verified primitive facts,
+not additional public customization points.
+
+A further server render with installed 1.22.1 confirmed that a direct React Aria
+`Header` renders as a `header` host inside the menu, ahead of a direct
+`Separator` and the first `MenuItem`. Its `role` prop is forwarded to that host,
+so `Menu.Header` can retain the React Aria collection node while setting
+`role="presentation"` on the host. It also remains ahead of items supplied by
+a sibling React Aria `Collection`. A header alone leaves the menu collection
+empty (`data-empty`), so it is not an action or a substitute for an empty state.
+Installed `react-aria`'s `ListKeyboardDelegate` advances only to collection
+nodes of type `item`, so it skips the direct Header during keyboard movement.
+
+## Anatomy and composition
+
+- `Menu.Trigger` takes a pressable trigger and one `Menu`. It composes React
+  Aria `MenuTrigger` and an internal `Popover` around the menu. This is a simple
+  composition; consumers do not configure the internal Popover through this API.
+- `Menu` is the React Aria menu collection host. It contains an optional first
+  `Menu.Header`, items, sections, separators, submenu triggers, and an optional
+  load-more item.
+- `Menu.Header` wraps a direct React Aria `Header` at the start of a root or
+  nested menu and sets `role="presentation"` on its host. It shows a required
+  primary `label` and optional secondary `description` on separate lines through
+  shared Typography. It is not a section heading, menu item, trigger, or menu
+  accessible name.
+- `Menu.Item` wraps the React Aria item. Required `label` supplies the visible
+  primary text through an internal `Text slot="label"` and supplies React Aria
+  `textValue` for typeahead. Optional `description` uses internal
+  `Text slot="description"`; optional `keyboard` uses internal `Keyboard`.
+  Optional `icon` occupies the leading position before label and is wrapped
+  as decorative content. Consumers do not use these internal text primitives
+  directly for Menu.Item.
+- `Menu.Section` wraps React Aria `MenuSection`. Its optional `heading` string
+  becomes an internal React Aria `Header` containing shared Typography with
+  `scale="ui"`. A section without `heading` needs `aria-label`. Consumers do
+  not add a second Header child.
+- `Menu.SubmenuTrigger` takes a trigger `Menu.Item` followed by a nested `Menu`.
+  It composes React Aria `SubmenuTrigger` and an internal `Popover` around that
+  nested menu.
+- `Menu.LoadMoreItems` wraps React Aria's singular `MenuLoadMoreItem`. Its
+  default loading child is the shared Spinner, named by the required
+  `loadingLabel` prop when `children` is absent. The public plural compound name
+  follows the requested API; it does not imply that multiple sentinel items
+  are rendered.
+- `Menu.Separator` wraps the existing design-system Separator under the Menu
+  compound name. Its horizontal line defaults to the full popup-panel width,
+  including the panel's padded inline regions; a percentage `width` can shorten
+  it while keeping it centered. It is not an interactive item.
+
+The root and each compound part has one `.tsx` implementation file, including
+a thin `Menu.Separator` reuse module. The family may have shared styles, types,
+stories, and documentation, but these do not replace the part files.
+
+## Visual intent
+
+Present a floating menu panel with an optional two-line information header above
+the action rows. A row shows its optional icon before the label, with optional
+description and keyboard hint in distinct supporting positions. A separator
+immediately after a header visually divides it from the actions. Section
+headings and separators make groups legible; focus, selection, disabled, hover,
+and pressed states remain
+visibly distinguishable. The popup, rows, and submenus use token-defined
+geometry, spacing, surfaces, and state treatments. This description sets no
+physical widths, gaps, colors, or token aliases.
+
+## States, layout, and behavior
+
+- No Menu-specific size or visual variant is established. Token authoring and
+  Penpot resolve geometry and visual states; do not infer a size scale from
+  another component.
+- The menu lays out collection content in order. `Menu.Header`, when supplied,
+  is the first direct child, before any separator or item. Allow one header per
+  menu, including a nested menu; do not place it inside `Menu.Section`, after an
+  item, or among dynamic items. A section groups its own items; a separator is
+  placed only between meaningful groups. An item can show a
+  label, optional leading icon, optional description, and optional keyboard
+  hint. Long content grows the row and menu within the available popup space;
+  text must not be clipped. Wrapping, popup width, and spacing use later
+  token-backed design values.
+- The header remains within the popup and grows vertically when its text wraps
+  or is enlarged. Its text starts in the same reading direction as item text.
+  It does not scroll or focus independently of the menu. With no item after the
+  header, `renderEmptyState` still determines the empty content; callers render
+  a following separator only when it divides content that is present.
+- A horizontal `Menu.Separator` with omitted `width` or `width="100%"` reaches
+  the popup panel's inner border edges across its inline padding. A shorter
+  percentage is measured against that same panel width and centered in the
+  panel, not merely within the padded item-content area. The line stays inside
+  the panel boundary and respects its radius; it never increases the popup's
+  scroll width. This applies in LTR and RTL and in root and submenu panels.
+  Vertical separators retain the base Separator behavior; the menu-specific
+  `width` prop is only valid for a horizontal separator.
+- Item states include idle, hovered, pressed, focused, focus-visible, disabled,
+  selected, and submenu-open where applicable. Disabled items cannot receive
+  focus or activate. Selection and focus are separate states. The shared focus
+  ring stays visible and unclipped in all relevant states. A submenu trigger
+  exposes expanded state through React Aria.
+- `Menu` supports static children and dynamic `items` with a render function.
+  `dependencies` invalidates React Aria's dynamic item cache. Items need stable
+  unique keys. With no items, `renderEmptyState` supplies content; no fallback
+  wording is invented. With one item, it remains a usable menu. With many
+  items, React Aria handles navigation and typeahead. To place a header before
+  dynamic items, use a direct `Menu.Header` followed by a React Aria `Collection`
+  child; the root `items` plus render-function `children` form has no sibling
+  position for a header.
+- `selectionMode="none"` is the default. `single` and `multiple` enable menu
+  selection. `selectedKeys` controls it; `defaultSelectedKeys` initializes
+  uncontrolled selection; `onSelectionChange` reports the next `Selection`.
+  `disallowEmptySelection`, `disabledKeys`, `shouldFocusWrap`, and
+  `escapeKeyBehavior` retain React Aria's semantics. A section may instead
+  own independent selection through its own `selectionMode`, keys, and handler.
+  Section-level selection does not require menu-level selection. When
+  `heading` and dynamic `items` are used together, the wrapper places the
+  Header before an internal React Aria `Collection` with the supplied items,
+  render-function children, and dependencies; static children follow Header
+  directly. The installed package rendered a Header plus Collection inside a
+  MenuSection as a labeled `section` with its item.
+- `shouldCloseOnSelect` may be set on Menu, Section, or Item, with the more
+  local supplied value taking precedence. React Aria supplies its default
+  close behavior when none is set. `onAction` reports activation at menu level
+  with key and value or at item level without arguments.
+- For incremental loading, place one `Menu.LoadMoreItems` after loaded items.
+  Its React Aria sentinel invokes `onLoadMore` near the scroll end according
+  to `scrollOffset`. `isLoading` controls visibility of the loading child. The
+  caller owns fetching, new items, and loading state. `renderEmptyState` can
+  show initial loading before items exist. Do not add an Autocomplete input.
+- Trigger `press`, `longPress`, and `contextMenu` modes follow React Aria.
+  The pressable child must forward React Aria props and its ref to a semantic
+  DOM control. The internal Popover follows React Aria positioning, outside
+  press, Escape dismissal, and focus return. No additional popup positioning
+  or open-state props are exposed by Menu.Trigger.
+- Menu adds no motion contract beyond the React Aria overlay behavior. The
+  eventual design must avoid essential motion and honor reduced motion if
+  transitions are introduced.
+
+## Accessibility and content
+
+- Give each menu an accessible name through `aria-label` or
+  `aria-labelledby`; `aria-describedby` may associate guidance. The trigger
+  needs its own accessible name. React Aria manages `menu`, `menuitem`, section
+  group, selected, disabled, submenu, and popup semantics.
+- Menu.Item `label` is required and nonempty. `aria-label` may supply a
+  different accessible name when necessary, while `label` remains the
+  typeahead text. `description` is associated through React Aria's description
+  slot. `keyboard` is a displayed hint, not an installed shortcut; the
+  application must separately implement the advertised command. `icon` is a
+  decorative `ReactElement` before the label, hidden from assistive technology
+  through its wrapper; it neither replaces the label nor changes the item name.
+  Do not pass an interactive element as `icon`. No nested buttons, links, or
+  other interactive children are allowed in an item.
+- `heading` supplies a visible Header and names the section through React
+  Aria's heading relationship. Without `heading`, require `aria-label`; do
+  not supply both, since an ARIA label could override the visible heading.
+  Reject empty or whitespace-only values for either label at runtime.
+- `Menu.Header` uses React Aria's direct `Header` collection node and sets
+  `role="presentation"` on its rendered `header` host so the host has no
+  landmark role inside the menu. This presentation role does not hide the
+  header's descendants: its visible primary and secondary strings remain
+  exposed as readable text within the menu, and do not label the menu or a
+  section. Give the menu its own `aria-label` or `aria-labelledby`. The header
+  has no role of `menuitem`, selection state, hover/pressed action, tab stop, or
+  keyboard handler. Arrow navigation and typeahead skip it. Require a nonempty
+  `label`; if provided, `description` must also contain non-whitespace text. Do
+  not place interactive controls or links in the header.
+- A decorative separator can be hidden from assistive technology through the
+  existing Separator contract; meaningful separator
+  semantics follow that contract. The installed-source render probe confirms a
+  wrapper around React Aria Separator works as a direct Menu collection child;
+  the existing Separator is such a wrapper.
+- Text in Menu.Item, Menu.Header, section headings, empty state supplied by this family,
+  and any built-in loading label uses shared Typography with `scale="ui"`.
+  Text from a consumer `renderEmptyState` or custom loading child is the
+  consumer's responsibility. `loadingLabel` supplies the Spinner's required
+  nonempty accessible name when no custom `children` are supplied. It has no
+  translated default; the caller supplies localized text.
+- Tab reaches the trigger; opening the menu moves focus into its enabled
+  items. Arrow Up/Down move among enabled items, Home/End reach boundaries,
+  typeahead uses Item labels, Enter/Space activate or select, Arrow Right/Left
+  open and close submenus according to writing direction, and Escape dismisses
+  the submenu or menu and returns focus. Verify these against React Aria in
+  both LTR and RTL rather than replacing handlers. Long press keyboard access
+  uses Alt+ArrowDown as documented. Context-menu opening follows the platform
+  and React Aria. The focus-visible item treatment meets the shared standard.
+- Check light, dark, and forced-colors modes, including disabled, selected,
+  hover, pressed, and focus-visible pairings. Normal text meets 4.5:1;
+  essential boundaries and state indicators meet 3:1 against their adjacent
+  surfaces. Selection and disabled state cannot rely on color alone.
+
+## Public API
+
+The compound exports are `Menu.Trigger`, `Menu.Header`, `Menu.LoadMoreItems`,
+`Menu.Item`, `Menu.Section`, `Menu.SubmenuTrigger`, and `Menu.Separator`.
+Importing the root `Menu` supplies these names. `T` is the collection item
+type. `Key` and `Selection` are collection types from React Aria Components.
+
+### Menu
+
+The root inherits unchanged props from React Aria Components 1.22.1's
+`MenuProps<T>` in `react-aria-components`. Its type omits
+`children`, `render`, `role`, `tabIndex`, all ARIA attributes except
+`aria-describedby` and `aria-details`, and the two accessible-name props;
+it then supplies a fixed-name union, a design-system `children` type, and
+`MenuDataAttributes`. Other inherited selection, collection, styling, slot,
+DOM, and event props retain their upstream types. The root does not expose a
+ref. Its state-based `className` and inline `style` remain inherited. Runtime
+filtering removes unsupported ARIA props and the explicit `filter`, `render`,
+`role`, and `tabIndex` inputs while forwarding the declared surface and custom
+`data-*` attributes.
+
+| Prop              | Type                                       | Default | Description                                                      |
+| ----------------- | ------------------------------------------ | ------- | ---------------------------------------------------------------- |
+| `children`        | `ReactNode \| ((item: T) => ReactNode)`    | none    | Static collection content or a dynamic item renderer.            |
+| `aria-label`      | `string`                                   | none    | Required accessible name when `aria-labelledby` is not supplied. |
+| `aria-labelledby` | `string`                                   | none    | Required accessible-name reference when `aria-label` is absent.  |
+| `data-*`          | `string \| number \| boolean \| undefined` | none    | Consumer data attributes on the menu host.                       |
+
+### Menu.Trigger
+
+`Menu.Trigger` selects `trigger` from React Aria Components 1.22.1's
+`MenuTriggerProps`; the other trigger props are excluded. It defaults to
+`press`. Its child tuple is the wrapper's composition adapter.
+
+| Prop       | Type                           | Default         | Description                                                          |
+| ---------- | ------------------------------ | --------------- | -------------------------------------------------------------------- |
+| `children` | `[ReactElement, ReactElement]` | none (required) | Pressable trigger followed by one Menu; the wrapper inserts Popover. |
+
+### Menu.Header
+
+The Header primitive is internal; no Header props are inherited wholesale.
+
+| Prop          | Type                     | Default         | Description                                             |
+| ------------- | ------------------------ | --------------- | ------------------------------------------------------- |
+| `label`       | `string`                 | none (required) | Nonempty visible primary line in the React Aria Header. |
+| `description` | `string`                 | none            | Optional nonempty visible secondary line.               |
+| `className`   | `string`                 | none            | Adds a class to the Header host.                        |
+| `ref`         | `React.Ref<HTMLElement>` | none            | Ref to the rendered Header host.                        |
+
+### Menu.Item
+
+Unchanged item props are selected from React Aria Components 1.22.1's
+`MenuItemProps<T>` using `ItemEvents<T>` and a `Pick` of `id`,
+`isDisabled`, `shouldCloseOnSelect`, `onAction`, and `aria-label`. The
+wrapper excludes the remaining upstream item, link, style, render, role, and
+DOM props. `className` is narrowed to a string; the wrapper adds a typed ref.
+
+| Prop          | Type                        | Default         | Description                                                   |
+| ------------- | --------------------------- | --------------- | ------------------------------------------------------------- |
+| `label`       | `string`                    | none (required) | Visible primary text and React Aria typeahead text.           |
+| `icon`        | `ReactElement`              | none            | Optional decorative graphic before the label.                 |
+| `description` | `string`                    | none            | Associated secondary text.                                    |
+| `keyboard`    | `string`                    | none            | Optional visible keyboard shortcut.                           |
+| `className`   | `string`                    | none            | Adds a class to the item host; render functions are excluded. |
+| `ref`         | `React.Ref<HTMLDivElement>` | none            | Ref to the item host.                                         |
+
+### Menu.Section
+
+Unchanged section and event props are selected from React Aria Components
+1.22.1's `MenuSectionProps<T>` with `SectionFoundationProps<T>`. The selected
+fields are `id`, `value`, `items`, `dependencies`, `selectionMode`, `selectedKeys`,
+`defaultSelectedKeys`, `onSelectionChange`, `disallowEmptySelection`,
+`shouldCloseOnSelect`, `aria-label`, `dir`, `lang`, `hidden`, `inert`,
+`translate`, `suppressHydrationWarning`, and the handler keys selected by
+`SectionEventKeys<T>`. The wrapper excludes `style`, `render`, `role`,
+`tabIndex`, and all ARIA attributes other than the section name. It narrows
+`children` and `className`, adds `heading`, `ref`, and `data-*`, and requires
+exactly one of `heading` or `aria-label`.
+
+| Prop         | Type                                       | Default | Description                                           |
+| ------------ | ------------------------------------------ | ------- | ----------------------------------------------------- |
+| `children`   | `ReactNode \| ((item: T) => ReactElement)` | none    | Static items or a renderer for dynamic section items. |
+| `heading`    | `string`                                   | none    | Nonempty visible heading and accessible section name. |
+| `aria-label` | `string`                                   | none    | Required accessible name when `heading` is absent.    |
+| `className`  | `string`                                   | none    | Adds a class to the section host.                     |
+| `ref`        | `React.Ref<HTMLElement>`                   | none    | Ref to the section host.                              |
+| `data-*`     | `string \| number \| boolean \| undefined` | none    | Consumer data attributes on the section host.         |
+
+### Menu.SubmenuTrigger
+
+The wrapper narrows React Aria Components 1.22.1's submenu children to one
+trigger item followed by one nested Menu. The upstream `delay` prop and Popover
+props are excluded.
+
+| Prop       | Type                           | Default         | Description                                                         |
+| ---------- | ------------------------------ | --------------- | ------------------------------------------------------------------- |
+| `children` | `[ReactElement, ReactElement]` | none (required) | Trigger Menu.Item followed by nested Menu; wrapper inserts Popover. |
+
+### Menu.LoadMoreItems
+
+Unchanged loading and host props are selected from React Aria Components
+1.22.1's `MenuLoadMoreItemProps` through `GlobalMenuLoadMoreProps`.
+The wrapper replaces `children`, adds `loadingLabel`, a typed ref, and
+`data-*`, and excludes `style`, `render`, `role`, `tabIndex`, and ARIA
+attributes. The selected `scrollOffset` prop defaults to `1` in this wrapper.
+
+| Prop           | Type                                       | Default        | Description                                                       |
+| -------------- | ------------------------------------------ | -------------- | ----------------------------------------------------------------- |
+| `children`     | `ReactNode`                                | shared Spinner | Custom loading content, shown only while loading.                 |
+| `loadingLabel` | `string`                                   | none           | Required nonempty Spinner label when custom children are omitted. |
+| `scrollOffset` | `number`                                   | `1`            | Fraction of scroll height from the end at which loading begins.   |
+| `ref`          | `React.Ref<HTMLDivElement>`                | none           | Ref to the loading item host when rendered.                       |
+| `data-*`       | `string \| number \| boolean \| undefined` | none           | Consumer data attributes on the loading item host.                |
+
+### Menu.Separator
+
+`Menu.Separator` uses the existing [Separator contract](../Separator/Separator.spec.mdx).
+Its inherited props and defaults are defined there. The only Menu-specific
+addition is:
+
+| Prop    | Type               | Default | Description                                                                                     |
+| ------- | ------------------ | ------- | ----------------------------------------------------------------------------------------------- |
+| `width` | `` `${number}%` `` | `100%`  | Horizontal line length as a percentage of the popup panel's inner width; centered in the panel. |
+
+The TypeScript props distinguish horizontal and vertical configurations:
+
+```ts
+type MenuSeparatorProps =
+  | (Omit<SeparatorProps, 'orientation'> & {
+      orientation?: 'horizontal'
+      width?: `${number}%`
+    })
+  | (Omit<SeparatorProps, 'orientation'> & {
+      orientation: 'vertical'
+      width?: never
+    })
+```
+
+## Proposed API examples
+
+```tsx
+<Menu.Trigger>
+  <Button aria-label="Account actions">Account</Button>
+  <Menu aria-label="Account actions">
+    <Menu.Header label="Jean Dupont" description="jean.dupont@exemple.fr" />
+    <Menu.Separator />
+    <Menu.Item id="profile" label="Profile" onAction={openProfile} />
+    <Menu.Item id="settings" label="Settings" onAction={openSettings} />
+    <Menu.Separator />
+    <Menu.Item id="logout" label="Log out" onAction={logOut} />
+  </Menu>
+</Menu.Trigger>
+```
+
+Both separators above use the default full popup-panel width. A shorter divider
+uses `<Menu.Separator width="60%" />`; it remains centered against the same
+panel edges. The header supplies visible context, while `aria-label` names the
+Menu for assistive technology.
+
+```tsx
+<Menu.Trigger>
+  <Button aria-label="Actions">Actions</Button>
+  <Menu aria-label="Actions">
+    <Menu.Item
+      id="copy"
+      label="Copy"
+      icon={<CopyIcon />}
+      description="Copy selected text"
+      keyboard="⌘C"
+      onAction={copy}
+    />
+    <Menu.Item
+      id="paste"
+      label="Paste"
+      isDisabled={cannotPaste}
+      onAction={paste}
+    />
+  </Menu>
+</Menu.Trigger>
+```
+
+```tsx
+<Menu.Trigger>
+  <Button>Edit</Button>
+  <Menu aria-label="Edit">
+    <Menu.Section
+      heading="Text style"
+      selectionMode="multiple"
+      selectedKeys={styles}
+      onSelectionChange={setStyles}
+    >
+      <Menu.Item id="bold" label="Bold" />
+      <Menu.Item id="italic" label="Italic" />
+    </Menu.Section>
+    <Menu.Separator />
+    <Menu.SubmenuTrigger>
+      <Menu.Item id="share" label="Share" />
+      <Menu aria-label="Share">
+        <Menu.Item id="email" label="Email" onAction={shareByEmail} />
+      </Menu>
+    </Menu.SubmenuTrigger>
+  </Menu>
+</Menu.Trigger>
+```
+
+```tsx
+<Menu.Trigger>
+  <Button>People</Button>
+  <Menu
+    aria-label="People"
+    renderEmptyState={() => <Typography scale="ui">No people found</Typography>}
+  >
+    <Collection items={people}>
+      {(person) => <Menu.Item id={person.id} label={person.name} />}
+    </Collection>
+    <Menu.LoadMoreItems
+      isLoading={loadingMore}
+      onLoadMore={loadMore}
+      loadingLabel="Loading more people"
+    />
+  </Menu>
+</Menu.Trigger>
+```
+
+The dynamic loading example uses React Aria's documented `Collection` child
+beside `MenuLoadMoreItem`; `Collection` and `Typography` are imported separately.
+
+For a header before dynamic items, keep `Menu.Header` and the data collection as
+siblings. The caller conditionally renders the separator when there are items:
+
+```tsx
+<Menu
+  aria-label="People"
+  renderEmptyState={() => <Typography scale="ui">No people found</Typography>}
+>
+  <Menu.Header label="Team members" description="Available accounts" />
+  {people.length > 0 && <Menu.Separator />}
+  <Collection items={people}>
+    {(person) => <Menu.Item id={person.id} label={person.name} />}
+  </Collection>
+</Menu>
+```
+
+For dynamic items within a headed section, `Menu.Section` keeps its internal
+Header before the rendered collection:
+
+```tsx
+<Menu.Section heading="People" items={people}>
+  {(person) => <Menu.Item id={person.id} label={person.name} />}
+</Menu.Section>
+```
+
+A caller can replace the default Spinner with custom loading content and omit
+`loadingLabel`:
+
+```tsx
+<Menu.LoadMoreItems isLoading={loadingMore} onLoadMore={loadMore}>
+  <Typography scale="ui">Loading more people</Typography>
+</Menu.LoadMoreItems>
+```
+
+## Token contract
+
+The Menu family uses the following component aliases from
+`tokens/components.json`. Submenus use the same panel roles as the root menu.
+Rows grow beyond their minimum height when content wraps or text is enlarged.
+
+| Role                                                                | Token path                                                                                                                                                                                     | Approved alias and value                                                                                                                    |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Panel surface                                                       | `menu.panel.background`, `menu.panel.background-opaque`                                                                                                                                        | `colors.glass.background` (white at 80% light, neutral 850 at 80% dark), `colors.surface.elevated`                                          |
+| Panel boundary                                                      | `menu.panel.border-color`, `menu.panel.border-width`                                                                                                                                           | `colors.border.default`, `borders.sm` (1px)                                                                                                 |
+| Panel geometry                                                      | `menu.panel.radius`, `menu.panel.min-width`, `menu.panel.max-width`, `menu.panel.padding`                                                                                                      | `radius.surface.md` (12px), `dimensions.200` (200px), `size.content.xs` (360px), `dimensions.6` (6px)                                       |
+| Panel elevation                                                     | `menu.panel.shadow`                                                                                                                                                                            | `shadow.glass` (an inner top highlight and two drop shadows)                                                                                |
+| Panel glass                                                         | `menu.panel.backdrop-blur`, `menu.panel.backdrop-saturation`                                                                                                                                   | `glass.blur` (24px), `glass.saturation` (1.8)                                                                                               |
+| Header content                                                      | `menu.header.content.primary`, `menu.header.content.secondary`                                                                                                                                 | `colors.content.primary`, `colors.content.secondary`                                                                                        |
+| Header geometry                                                     | `menu.header.padding-inline`, `menu.header.padding-block`, `menu.header.line-gap`                                                                                                              | `dimensions.sm` (8px), `dimensions.sm` (8px), `dimensions.xs` (4px)                                                                         |
+| Item idle, hover, focused, pressed, disabled, and selected surfaces | `menu.item.background.default`, `menu.item.background.hover`, `menu.item.background.focused`, `menu.item.background.pressed`, `menu.item.background.disabled`, `menu.item.background.selected` | `colors.transparent`, `colors.overlay.hover`, `colors.overlay.hover`, `colors.overlay.pressed`, `colors.transparent`, `colors.brand.subtle` |
+| Item label, supporting, pressed supporting, and disabled content    | `menu.item.content.primary`, `menu.item.content.supporting`, `menu.item.content.supporting-pressed`, `menu.item.content.disabled`                                                              | `colors.content.primary`, `colors.content.secondary`, `colors.content.primary`, `colors.content.subtle`                                     |
+| Selected indicator                                                  | `menu.item.selection-border.default`, `menu.item.selection-border.selected`, `menu.item.selection-border.width`                                                                                | `colors.transparent`, `colors.content.brand`, `borders.md` (2px)                                                                            |
+| Item geometry                                                       | `menu.item.min-height`, `menu.item.padding-inline`, `menu.item.padding-block`, `menu.item.radius`                                                                                              | `dimensions.36` (36px), `dimensions.sm` (8px), `dimensions.xs` (4px), `radius.interactive.md` (6px)                                         |
+| Item content placement                                              | `menu.item.icon.size`, `menu.item.icon.label-gap`, `menu.item.label-description-gap`, `menu.item.content-keyboard-gap`                                                                         | `dimensions.20` (20px), `dimensions.sm` (8px), `dimensions.xs` (4px), `dimensions.md` (16px)                                                |
+| Section grouping                                                    | `menu.section.gap`                                                                                                                                                                             | `dimensions.sm` (8px)                                                                                                                       |
+| Heading                                                             | `menu.section.heading.color`, `menu.section.heading.padding-inline`, `menu.section.heading.padding-block-start`, `menu.section.heading.padding-block-end`                                      | `colors.content.secondary`, `dimensions.sm` (8px), `dimensions.sm` (8px), `dimensions.xs` (4px)                                             |
+| Submenu arrow                                                       | `menu.submenu.arrow.color`, `menu.submenu.arrow.size`, `menu.submenu.arrow.gap`                                                                                                                | `colors.content.secondary`, `dimensions.md` (16px), `dimensions.sm` (8px)                                                                   |
+| Separator placement                                                 | `menu.separator.margin-block`                                                                                                                                                                  | `dimensions.xs` (4px)                                                                                                                       |
+| Empty and loading rows                                              | `menu.empty.padding`, `menu.load-more.padding`                                                                                                                                                 | `dimensions.sm` (8px), `dimensions.sm` (8px)                                                                                                |
+
+The panel is opaque by default: `menu.panel.background-opaque`. Where the
+browser supports `backdrop-filter` and the user has no reduced transparency
+preference (`prefers-reduced-transparency: no-preference`), it becomes frosted
+glass: the translucent `menu.panel.background`, with what is behind it blurred
+by `menu.panel.backdrop-blur` and saturated by
+`menu.panel.backdrop-saturation`. Every mode casts `menu.panel.shadow`, whose
+inner top highlight edges the glass and whose two drop shadows lift the
+panel. Forced-colors mode replaces the panel with the opaque system `Canvas`.
+The text colors keep 4.5:1 on the frosted panel over any backdrop, pure black
+or white included (weakest case: `colors.content.secondary` on the light
+frosted panel over black, 4.56:1). The panel boundary is the opaque
+`colors.border.default`, not the decorative glass hairline: it keeps at least
+3.44:1 against the surface around the panel, whatever that surface is, and
+3.44:1 light and 4.84:1 dark against the opaque panel.
+
+Menu.Header uses its own primary and secondary semantic content aliases, 8px
+inline and block padding, and a 4px gap between its lines. Both text colors
+meet 4.5:1 against the panel in light and dark themes, opaque or frosted. Header
+placement must align with the menu's reading direction and leave its following
+full-width separator visually distinct. The width percentage needs no DTCG value:
+it is relative to the panel's available interior width, and the existing
+`menu.panel.padding` determines the inline span crossed by a full-width line.
+
+The selected surface stays beneath hover and pressed overlays. The selected
+inline-start border remains visible in those states; its transparent idle
+counterpart reserves the same geometry. Pressed description and keyboard hint
+text use `menu.item.content.supporting-pressed` so they retain contrast over
+the pressed overlay. Disabled content uses `menu.item.content.disabled`.
+
+Keyboard-visible focus uses the shared `colors.focus.ring`,
+`focus.ring.width`, and `focus.ring.offset` tokens directly, without a Menu
+focus token. The panel inset must leave this ring unclipped. `Menu.Separator`
+continues to use Separator's own tokens, and the default loading Spinner uses
+Spinner's own tokens. Menu text uses Typography `scale="ui"`; no Menu
+typography tokens are defined. Forced-colors styling must preserve the panel
+boundary, selected indicator, and focus ring.
+
+## Required examples and checks
+
+- Stories: default actions, an item with and without `icon`, label with
+  description and keyboard hint,
+  disabled item, focus-visible item, menu-level single and multiple selection,
+  two independently selectable sections, a visible section heading, a one-line
+  and two-line Menu.Header, a header followed by full-width separator and items,
+  full-width and shorter centered separators including one before a final
+  action, separators,
+  nested submenu, empty collection, dynamic collection, headed dynamic section,
+  initial loading, incremental loading with default Spinner and custom
+  children, and each supported trigger gesture.
+- Unit and Storybook accessibility checks: accessible names and descriptions;
+  `label` maps to typeahead `textValue`; `icon` precedes label and stays out
+  of the accessibility tree; disabled and selected exposure; heading and
+  `aria-label` section naming, including dynamic items and invalid missing or
+  conflicting labels; focus return; Escape dismissal; menu/submenu keyboard
+  movement in LTR and RTL; long-press and context-menu access; item and menu
+  event callbacks; controlled and uncontrolled selection; empty and one-item
+  menus; loading callback timing, default Spinner naming, and custom loading
+  content. Check that the Menu.Header host has `role="presentation"` and no
+  landmark role; its label and optional description remain exposed as readable
+  text descendants in the accessibility tree within the menu, do not name the menu automatically, and are skipped by
+  Arrow and typeahead navigation. Run Axe on the populated menu and require no
+  violations, including `aria-required-children`. The accessibility acceptance
+  criteria are that the host has no banner or other landmark role and both text
+  lines remain readable within the menu. Check blank header strings, duplicate or
+  misplaced headers, header-only empty state, a header before dynamic
+  Collection items, and no divider when nothing follows it.
+- Panel surface checks, in light and dark: without a reduced transparency
+  preference the popup has the `menu.panel.background` glass, a
+  `blur(24px) saturate(1.8)` backdrop filter from `menu.panel.backdrop-blur`
+  and `menu.panel.backdrop-saturation`, and the `menu.panel.shadow`; with
+  `prefers-reduced-transparency: reduce` it has `menu.panel.background-opaque`,
+  no backdrop filter, and the same shadow. The border keeps 3:1 against the
+  opaque panel.
+- Browser geometry checks: popup contains menu and its focus ring; rows stay in
+  collection order; icon, label, description, and keyboard hint have
+  consistent alignment without overlap; section grouping and separators remain
+  between the intended items; submenu popup remains positioned with its
+  trigger; long text grows without clipping. Check header line order, wrapping,
+  and containment with long names and email addresses. Assert that default and
+  `100%` separators reach the panel's inner border edges across panel padding;
+  a shorter percentage has the corresponding fraction of that same span and is
+  centered. Neither separator overflows the panel or changes its scroll width.
+  Cover root and submenu panels, narrow and wide popups, and both writing
+  directions, including mixed-direction email text.
+- Type checks must reject excluded props such as `render`, item `children`,
+  item `style`, section `style`, Header `children`/`style`/`render`, and excluded
+  `role` and `tabIndex` props. Check that horizontal separators accept a
+  percentage width and vertical separators reject `width`; runtime checks
+  reject percentages outside `(0, 100]` and values without a percent unit.
+  Item-specific type checks reject unlisted inherited handlers. Runtime checks
+  prove excluded `aria-*` and `data-*` props on Item cannot change roles or
+  focusability when passed around TypeScript.
+- Run `npm run lint` and `npm run format:check`; later phases run the relevant
+  unit, Storybook, build, and available visual checks under the shared standard.
+
+## Workflow status
+
+- User revision (2026-11-27): add a top-of-menu information header and
+  centered, percentage-width Menu separators with full-panel width by default.
+- New user request (2026-11-27): allow a noninteractive, two-line header at the
+  top of a Menu, illustrated by a user's name and email, with a full-width
+  separator below it and another before logout. The screenshot conveys
+  structure only, not styling. Menu.Separator must default to full popup-panel
+  width, support a centered percentage width, and work in LTR and RTL. The
+  installed 1.22.1 server-render probe verified a direct React Aria Header
+  before a separator and items, including dynamic Collection items. The
+  installed keyboard delegate confirms Header nodes are skipped. A separate
+  Chromium accessibility-tree probe could not launch in this environment
+  (`spawn EPERM`); header text exposure remains a required Storybook check.
+- The header and separator-width revision reopened specification, token, and
+  Penpot review. The revised Penpot composition is approved below. The current
+  role decision reopens specification approval before implementation resumes.
+- User decisions (2026-11-26): `Menu.Item` exposes optional `icon`;
+  `Menu.LoadMoreItems` requires `loadingLabel` when it uses the default Spinner;
+  `Menu.Section` exposes `heading` through React Aria Header. Menu geometry,
+  spacing, and surfaces are to be defined through tokens from the brief visual
+  intent above.
+- Previous specification revision: approved by the user on 2026-11-27,
+  including `Menu.Header` and the `Menu.Separator` width contract. The revised
+  `Menu.Header` role and accessibility-check contract was approved on
+  2026-11-27.
+- Previous component tokens: user approved the exact value and alias proposal
+  on 2026-11-26. The 39 authored `menu.*` tokens and resolved mapping match that
+  proposal; token build, light/dark contrast review, lint, and format passed.
+  The user approved five Header aliases on 2026-11-27. They were authored and
+  mapped without changing the previous 39; contrast, token build, lint, and
+  format passed. Penpot resynchronization is complete as detailed below.
+- Penpot synchronization: the five new Header tokens were created in file
+  `02 - Components` on 2026-11-27, bringing Menu to 44 tokens. All seven
+  managed sets matched the translated catalog with no updates, replacements,
+  or deletions. All 629 active tokens resolved in both light and dark,
+  including typography and shadows; final readback confirmed light active.
+  `menu.header.line-gap` maps to Penpot `dimension` under the existing adapter;
+  a probe confirmed it binds to `rowGap` as 4px.
+- Revised Penpot composition: updated on page `Menu` on 2026-11-27
+  (`36f18710-ade1-8058-8009-0176a8464767`) in file `02 - Components`.
+  Reusable asset `36f18710-ade1-8058-8009-025bb6121101` and review board
+  `36f18710-ade1-8058-8009-025bb619f336` cover the specified content,
+  selection, loading, states, submenu, long text, RTL, the new Header, and
+  full-panel and centered percentage-width separators. Light and dark exports,
+  measured separator geometry, linked instances, and Header token bindings
+  passed inspection; light was restored. Revised composition approved by the
+  user on 2026-11-27.
+- User decision (2026-11-27): retain the React Aria `Header` collection node and
+  Menu.Header text, and set the rendered host to `role="presentation"`. The
+  host must have no landmark role while its label and optional description
+  remain exposed as readable text to assistive technology. Axe must pass with
+  no violations, including `aria-required-children`.
+- Implementation and fix rounds are complete. Independent validation round 6
+  passed on 2026-11-27 with no blocking or advisory findings. Menu tests
+  passed 29/29, the full unit suite 1,103/1,103, and Storybook 243/243; type,
+  lint, style, format, build, and package-export checks passed. Visual
+  regression: `NOT_APPLICABLE` because no screenshot baseline cases are
+  specified. Full findings and evidence are recorded in `.validation/Menu.md`.

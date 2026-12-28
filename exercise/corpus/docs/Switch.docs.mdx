@@ -1,0 +1,71 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as SwitchStories from './Switch.stories'
+
+<Meta of={SwitchStories} />
+
+# Switch
+
+## Purpose and usage
+
+A Switch turns a setting on or off immediately. Use it for settings that take
+effect as soon as the user changes them. Use a Checkbox when the user is
+selecting an option for a form or a later action.
+
+## Basic usage
+
+Use a concise label that describes the setting.
+
+```tsx
+import { Switch } from '@jbcazaux/robe-ui'
+
+export function NotificationSwitch() {
+  return <Switch>Notifications</Switch>
+}
+```
+
+<Canvas of={SwitchStories.Playground} />
+
+## Advanced usage
+
+Use `isSelected` with `onChange` when the containing application owns the
+setting's state. Use `defaultSelected` when the Switch should manage its own
+initial state.
+
+```tsx
+import { useState } from 'react'
+
+import { Switch } from '@jbcazaux/robe-ui'
+
+export function NotificationSetting() {
+  const [enabled, setEnabled] = useState(false)
+
+  return (
+    <Switch isSelected={enabled} onChange={setEnabled}>
+      Notifications
+    </Switch>
+  )
+}
+```
+
+For a required setting, provide validation and an error message. The Switch
+associates the message with its control.
+
+```tsx
+import { Switch } from '@jbcazaux/robe-ui'
+
+export function RequiredNotificationSwitch() {
+  return (
+    <Switch
+      isRequired
+      validationBehavior="aria"
+      validate={(isSelected) =>
+        isSelected ? true : 'Turn on notifications to continue.'
+      }
+      errorMessage="Turn on notifications to continue."
+    >
+      Notifications
+    </Switch>
+  )
+}
+```

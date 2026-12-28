@@ -1,0 +1,415 @@
+# ToastRegion
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Toast`, shared with Toast. ToastRegion has no
+  separate title, story file, or docs page: its stories (`Toast.stories.tsx`) and
+  docs (`Toast.docs.mdx`) live in `src/components/Toast` and are owned by
+  [`Toast.spec.mdx`](../Toast/Toast.spec.mdx).
+
+## Purpose
+
+ToastRegion is the application's root renderer for the shared Toast queue, built
+on React Aria Components. It is not a standalone notification API and must be
+connected to the shared service queue. Application code uses `displayToast`,
+`closeToast`, and `closeAllToasts` from `toast-service.ts`, and supplies the
+default accessible name of every Toast close control through the required
+`closeLabel` prop. Toast content, levels, dismissal controls, and the service
+contract are in [`Toast.spec.mdx`](../Toast/Toast.spec.mdx).
+
+## Implementation foundation
+
+Compose React Aria Components `UNSTABLE_ToastRegion`, passing the shared queue
+owned by the Toast family (installed `react-aria-components` 1.22.1). The Toast
+APIs carry the `UNSTABLE_` prefix, so retain the installed names unless the
+package is upgraded. `UNSTABLE_ToastRegion` portals the region into
+`document.body`, renders nothing while no Toast is visible, exposes the state
+attributes `data-hovered`, `data-focused`, and `data-focus-visible`, and has no
+animation attribute. Follow the official composition for rendering queued Toast
+items; do not implement the landmark, announcements, focus management, or queue
+behavior by hand.
+
+The wrapper's caller props are the required `closeLabel` and the optional
+`offsetTop`. It supplies the shared queue and its fixed Toast rendering
+composition internally and passes each Toast the resolved close label. Do not
+expose React Aria's `queue`, `children`, `className`, or other styling
+properties; `offsetTop` is the only placement control and reaches the React Aria
+region only through its `style` render prop, as an inline custom property.
+
+The queue (created with the View Transitions `wrapUpdate` and without
+`maxVisibleToasts`, as specified in [`Toast.spec.mdx`](../Toast/Toast.spec.mdx))
+is internal to the Toast directory; the region only subscribes to it and obtains
+it from the internal module that owns it by relative import, not through a package
+entry. It must be the same instance seen by the root entry and by
+`@jbcazaux/robe-ui/Toast`, so a Toast displayed through any entry appears in a
+ToastRegion rendered from any other. The Toast item it renders is internal and not
+exported from any entry.
+
+## Behavior
+
+- Mount one ToastRegion root connected to the shared queue and render each queued
+  Toast through the sibling Toast item composition.
+- **`closeLabel` resolution.** For each Toast the region resolves the label as the
+  queued Toast's own `closeLabel` when supplied (not `undefined`), otherwise the
+  region's. Per-toast over region; an empty per-toast value is still supplied and
+  never falls back. The region resolves the label when it renders each Toast and
+  passes the string to the Toast item, which gives it to CloseButton as
+  `aria-label`. ToastRegion ships no default or fallback wording and performs no
+  localization.
+- **Empty or whitespace-only `closeLabel`** (`value.trim() === ''`; the full
+  contract, including the `displayToast` check and the environment definition, is
+  in `Toast.spec.mdx`). In development (`process.env.NODE_ENV !== 'production'`,
+  read each time the check runs) the region, each time it renders a Toast, checks
+  the resolved string before passing it on and throws an `Error` whose message
+  names `closeLabel` and tells the application to supply a meaningful, non-empty
+  string. An empty region default therefore throws when the first Toast that uses
+  it renders, not for a region with no such Toast; a non-empty per-toast value over
+  an empty region default does not throw; an empty per-toast value throws even when
+  the region default is non-empty. In production no check runs and the resolved
+  value passes through unchanged (an unnamed close control is the application's
+  error and not a supported state). Neither environment falls back or substitutes
+  wording.
+- Toast level selects styling only. Preserve React Aria queue order and built-in
+  announcement behavior; add no level-specific priority or custom announcement
+  channel.
+- Each Toast's width is its container's available width capped at
+  `toast.geometry.max-width`; the region must not set a fixed width on its Toasts
+  or widen them beyond that cap.
+- The region adds no `overflow` clipping around its Toasts (so a Toast's shadow is
+  not cut off) and the slide-in produces no horizontal page scrolling. The region
+  sets no raw position, size, or motion value other than the sanctioned
+  `offsetTop`: insets and gap come from its tokens and motion values from the
+  `motion.*` roles.
+- ToastRegion adds no enter/exit animation of its own and renders no animation
+  attribute. The Toast items' motion (slide-in, fade-out exit with no movement,
+  reflow, View Transition mechanism, fallback, reduced motion) is in
+  `Toast.spec.mdx`; under `prefers-reduced-motion: reduce` the Toasts appear and
+  disappear in place, with no movement and no fade.
+
+### Placement
+
+The region is anchored to the top-right of the viewport (not the document).
+
+- **Right inset.** The right edge of each Toast at rest is
+  `toast-region.spacing.inset-inline` (`{dimensions.12}`, 12 px) from the right
+  border; Toasts slide in from the right, fully off-screen at the start (the Toast
+  and its shadow entirely beyond the right border at the first frame; see
+  `Toast.spec.mdx`, Motion), and rest at this inset.
+- **Newest on top.** The Toasts form one column in React Aria's newest-first order
+  with no reversal (no `column-reverse`): DOM order, visual order, and reading
+  order agree. Displaying a Toast puts it at the top and pushes older ones down;
+  closing one lets those below move up only after the closed Toast has finished
+  fading out in place (as specified in `Toast.spec.mdx`). Right edges of stacked
+  Toasts align at the right inset. If a second Toast is displayed before the first
+  one's enter animation has finished, the first one's animation may be interrupted
+  (it may jump to its final position) or may continue below the new Toast; neither
+  is required. Only the final order and positions are specified.
+- **Gap.** Consecutive Toasts are separated vertically by
+  `toast-region.spacing.gap` (`{dimensions.8}`, 8 px), consumed by the region's own
+  flex gap, on the element that lists the Toasts, as
+  `var(--toast-region-spacing-gap)`; Toast items carry no margin for it. The gap is
+  the same at rest and when a reflow ends.
+- **Unlimited Toasts.** The region renders every queued Toast: no
+  `maxVisibleToasts`, cap, scrolling, or "more" indicator, and the stack may grow
+  beyond the viewport. Toasts below the viewport's bottom edge are not visible or
+  reachable by pointer, so the application is responsible for not queueing
+  excessively, and `closeAllToasts` exists to clear the queue.
+- **Narrow and wide viewports.** The Toasts' container is the viewport width minus
+  two `toast-region.spacing.inset-inline` values. Below the cap plus the two
+  insets (360 + 24 = 384 px) the Toast fills the container, full width between the
+  left and right insets; at and above it the Toast is capped at
+  `toast.geometry.max-width` and aligned to the right inset.
+- **Top offset.** The top edge of the topmost Toast is the distance `offsetTop`
+  from the top of the viewport when supplied, otherwise
+  `toast-region.spacing.inset-block-start` (`{dimensions.12}`, 12 px). Toasts never
+  extend above that distance, so an application can keep its header uncovered by
+  supplying its header height. The offset affects only vertical position, not the
+  insets or the cap.
+- **No page blocking.** The region's own box must not block the page: pointer
+  events outside the Toasts' boxes (over the header above the offset, or in the
+  empty area next to a capped Toast) reach the page.
+- **Right-to-left.** The region placement stays physically top-right and the Toasts
+  slide in from the physical right whatever the document direction. Each Toast row
+  follows `dir`, so in a right-to-left context its close control mirrors to the
+  left of the Toast.
+- **Stacking order.** There is no `z-index` token, so the region sets no
+  `z-index`. How the region stacks relative to application elements with a
+  positive `z-index` is the application's responsibility.
+- **Focus ring.** The focusable region (reached with `F6`) and the focusable Toasts
+  draw the shared focus ring (`colors.focus.ring`, `focus.ring.width`,
+  `focus.ring.offset`) as an outline on `:focus-visible`. The region defines no
+  focus token of its own.
+
+### `offsetTop`
+
+`offsetTop` is an optional `string`: any value valid for the CSS `top` property
+that resolves to a length, for example `'64px'`, `'4rem'`,
+`'var(--app-header-height)'`, or a `calc(...)` expression.
+
+- **Default.** When `undefined` or the empty string, the token
+  `toast-region.spacing.inset-block-start` applies. There is no other default and
+  no unit is appended (a number is not accepted).
+- **Mechanism.** When supplied, the region sets the inline custom property
+  `--toast-region-offset-top` to the string on its region element (through the
+  region's `style` render prop), and its stylesheet positions it with
+  `top: var(--toast-region-offset-top, var(--toast-region-spacing-inset-block-start))`.
+  The string is never written into a stylesheet, selector, or attribute, and is
+  not parsed or concatenated. Changing the prop, or the custom property it
+  references, moves the Toasts.
+- **The single sanctioned runtime value.** `offsetTop` is an application-supplied
+  layout measurement (its header height), not a design value; it is the one
+  runtime value in the family, reachable only through this prop and this one
+  inline custom property. The component CSS otherwise contains no raw position,
+  size, or motion value, and the view-transition pseudo-elements never read it
+  (they read `:root` custom properties only).
+- **Limits, not validated.** React Aria portals the region into `document.body`,
+  so a `var(--...)` value resolves only if that custom property is defined on
+  `:root`, `html`, or `body`. When it is defined only on a nested layout wrapper,
+  the inline custom property is invalid at computed-value time and the fallback of
+  `var(--toast-region-offset-top, <token>)` applies, so the Toasts sit at the
+  default `toast-region.spacing.inset-block-start` (12 px). A value that is not a
+  valid CSS length makes the browser drop the `top` declaration, so the region
+  keeps its static position and not the default (`calc(10px + 2rem)` resolves to
+  42 px). The component adds no validation (no thrown error or warning); both
+  limits are documented on the docs page.
+
+## Accessibility
+
+- Preserve React Aria's landmark semantics and documented keyboard navigation:
+  `F6` moves to the Toast region and `Shift+F6` moves backward.
+- When a Toast closes, preserve React Aria focus behavior: focus moves to the next
+  Toast when one remains and returns to its prior location after the last Toast
+  closes. Add no custom focus handling.
+- Add no per-level role or announcement priority; the Toast component owns its
+  item content and close control contract.
+- Every Toast close control in the region has an accessible name from the resolved
+  `closeLabel`, which must be a meaningful, non-empty name. The plain `string` type
+  cannot catch an empty or whitespace-only value, so in development it throws when
+  the region renders the Toast; in production it passes through unchanged with no
+  fallback.
+- Check the placement and layout for visibility and operability at supported
+  viewport sizes and in forced-colors mode. With the top-right placement, the
+  Toasts must not cover or block an application's header when `offsetTop` is
+  supplied correctly (the header stays visible and operable).
+- Motion is non-essential and changes no landmark, announcement, focus, or
+  keyboard behavior: `F6` / `Shift+F6` still reach the region, which stays
+  reachable and operable with Toasts at the 12 px inset. Reduced-motion, fallback,
+  page-interactivity, and scope-marker behavior are specified and checked in
+  `Toast.spec.mdx`.
+
+## Public API
+
+ToastRegion is exported by name only (no default export), from the root entry and
+from its own subpath entry. The family's service functions and types are exported
+from the root entry and `@jbcazaux/robe-ui/Toast`; see
+[`Toast.spec.mdx`](../Toast/Toast.spec.mdx) for them and the full entry table.
+
+```tsx
+import { ToastRegion } from '@jbcazaux/robe-ui'
+import type { ToastRegionProps } from '@jbcazaux/robe-ui'
+
+// or, from the subpath entry
+import { ToastRegion } from '@jbcazaux/robe-ui/ToastRegion'
+import type { ToastRegionProps } from '@jbcazaux/robe-ui/ToastRegion'
+```
+
+`src/components/ToastRegion/index.ts` exports `ToastRegion` and the type
+`ToastRegionProps`; `src/index.ts` re-exports them by name. The existing build
+(one entry per component directory containing `index.ts`) and the `./*` wildcard
+in `package.json` make `@jbcazaux/robe-ui/ToastRegion` work; no build or
+`exports` change is needed.
+
+ToastRegion exposes exactly two consumer props: the required `closeLabel` and the
+optional `offsetTop`. The shared queue and Toast rendering pattern are internal.
+
+| Prop         | Type     | Default                                                                                 | Description                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------ | -------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `closeLabel` | `string` | none                                                                                    | Required. The default accessible name of every Toast close control in the region, in the application's language. A Toast whose `displayToast` toast object supplies its own `closeLabel` uses that instead. Must be a meaningful, non-empty string. Plain `string` type with no non-empty type-level check; an empty or whitespace-only value throws in development (when a Toast resolves to it) and is passed through unchanged in production. |
+| `offsetTop`  | `string` | none (when omitted or empty, the token `toast-region.spacing.inset-block-start`, 12 px) | Optional. The distance from the top of the viewport to the top edge of the topmost Toast, as a CSS length such as `'64px'` or `'var(--app-header-height)'`, so the Toasts do not cover the application's header. Replaces the default top inset. Applied through the inline custom property `--toast-region-offset-top`; not validated (see Behavior).                                                                                           |
+
+The per-toast override and the `displayToast` `options` belong to the service API
+in [`Toast.spec.mdx`](../Toast/Toast.spec.mdx).
+
+## Token contract
+
+The Toast item's maximum width is not a region role: it is the Toast component
+token `toast.geometry.max-width` (see [`Toast.spec.mdx`](../Toast/Toast.spec.mdx)).
+Apart from the tokens below, ToastRegion adds no visual styling independently of
+Toast items.
+
+The insets and the gap are region placement and stacking, so ToastRegion owns
+exactly these three tokens:
+
+| Token                                    | `$type`     | Alias             | Purpose                                                                                                                                                |
+| ---------------------------------------- | ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `toast-region.spacing.inset-inline`      | `dimension` | `{dimensions.12}` | Distance from the right border (and, on narrow viewports, the left border) of the screen to a Toast at rest; the end position of the slide-in (12 px). |
+| `toast-region.spacing.inset-block-start` | `dimension` | `{dimensions.12}` | Default distance from the top of the viewport to the top edge of the topmost Toast, used when the `offsetTop` prop is not supplied (12 px).            |
+| `toast-region.spacing.gap`               | `dimension` | `{dimensions.8}`  | Vertical gap between consecutive stacked Toasts, consumed by the region's flex gap (8 px).                                                             |
+
+Naming, generated custom properties, the shadow token chain, and the motion roles
+are in the Token contract of [`Toast.spec.mdx`](../Toast/Toast.spec.mdx). The top
+offset is not a token: the `offsetTop` prop replaces the `inset-block-start`
+default at runtime.
+
+## Required examples
+
+These are stories in `Toast.stories.tsx` under `Components/Toast`, owned by
+[`Toast.spec.mdx`](../Toast/Toast.spec.mdx), which also lists the `closeToast`,
+`closeAllToasts`, timeout, `onClose`, top-offset, narrow/wide, stacking,
+unlimited-Toasts, and slide-in and fade-out examples.
+
+- A story with an existing design-system Button and this ToastRegion, given a
+  `closeLabel`. Activating the Button calls `displayToast` from `toast-service.ts`
+  and the queued Toast appears in this region with its close control named by the
+  region's `closeLabel`. Do not invent a Button variant or visual treatment.
+- A story showing both labels: Toasts using the region `closeLabel`, and a Toast
+  whose `displayToast` call supplies its own `closeLabel`, overriding the region
+  default for that Toast only. Label strings are example application-supplied
+  text.
+- Empty region with no Toasts, and the region populated by each Toast level.
+- Several queued Toasts demonstrating the React Aria queue order and region
+  navigation.
+- The placement and responsive layout.
+
+## Required checks
+
+- Storybook accessibility checks pass for empty and populated region examples in
+  the shared `Components/Toast` entry; no separate ToastRegion story file or docs
+  page exists.
+- Single queue instance: a ToastRegion rendered from
+  `@jbcazaux/robe-ui/ToastRegion` shows Toasts displayed through the root entry
+  and through `@jbcazaux/robe-ui/Toast`, and `closeToast` and `closeAllToasts`
+  imported from either entry close them, verified against the built output as
+  specified in `Toast.spec.mdx` Required checks.
+- Exports: `ToastRegion` and `ToastRegionProps` are named exports of
+  `src/components/ToastRegion/index.ts` and `src/index.ts`; there is no default
+  export; the Toast item component is not exported from any entry.
+- The wrapper supplies the shared Toast queue and exposes only the required
+  `closeLabel` and the optional `offsetTop` consumer props; omitting `closeLabel`
+  is a type error.
+- Default label: a queued Toast without its own `closeLabel` has a close button
+  whose accessible name is the region's `closeLabel`.
+- Per-toast override: a Toast queued with its own `closeLabel` has a close button
+  named by that string, and other Toasts keep the region default.
+- Precedence: when both are supplied the per-toast value wins; when it is omitted
+  the region value is used.
+- The resolved string reaches the rendered close button as its accessible name
+  (through CloseButton's `aria-label`); neither a hard-coded string nor React
+  Aria's localized `close` slot label names it.
+- Type shape: `closeLabel` is plain `string`; a non-empty literal type is not
+  used.
+- Empty `closeLabel` in development (`process.env.NODE_ENV !== 'production'`):
+  - Rendering a Toast with no per-toast value under a region whose `closeLabel` is
+    `''` throws an `Error` whose message names `closeLabel`; the same for a
+    whitespace-only region value such as `'   '`.
+  - Rendering a Toast whose per-toast `closeLabel` is `''` or whitespace-only
+    throws, even when the region `closeLabel` is non-empty (no fallback).
+  - A non-empty per-toast value over an empty region default does not throw, and a
+    non-empty region default with no per-toast value does not throw.
+  - A region with an empty `closeLabel` that renders no Toast using it does not
+    throw.
+- Empty `closeLabel` in production (`process.env.NODE_ENV === 'production'`, set
+  for the test and read at render time): rendering a Toast with an empty or
+  whitespace-only resolved label does not throw, and that exact string reaches the
+  close button as `aria-label`; an empty per-toast value does not fall back to the
+  region default.
+- The Storybook Button calls the service API and the queued Toast appears in this
+  region; consumers use the service API rather than a standalone region API.
+- React Aria landmark semantics, `F6`/`Shift+F6` navigation, announcements, focus
+  movement, and focus restoration are preserved.
+- Layout remains visible, operable, and usable in forced-colors mode.
+- Width: a Toast in the region never exceeds `toast.geometry.max-width` and shrinks
+  with the region's available width.
+- **Placement checks** (real browser, using resolved token values rather than
+  literals):
+  - Insets and slide: a Toast at rest has its right edge exactly
+    `toast-region.spacing.inset-inline` from the viewport's right border, and the
+    right edges of all stacked Toasts are at that inset; at the first frame of its
+    enter animation the Toast and its shadow lie entirely beyond the right border,
+    in light and dark (the enter only; the exit is a fade with no movement); with
+    `prefers-reduced-motion: reduce` it is at the resting position at the first
+    frame; the region's CSS contains no raw pixel, duration, or easing value for
+    the insets or the slide-in. The Toast-level slide-in, fade-out, View
+    Transition, fallback, shadow, and motion-role checks are in `Toast.spec.mdx`.
+  - Stacking: with Toasts A, B, C displayed in that order they appear top to
+    bottom C, B, A with DOM order matching; a new Toast is inserted at the top and
+    older ones end up lower; closing B (which fades out in place first) lets A move
+    up only after the fade has ended. The check asserts the final order and
+    positions after the transitions settle (newest on top, earlier ones below at
+    the gap, resting right inset) and not the intermediate frames, so it passes
+    whether an earlier animation was interrupted or continued below the new Toast.
+  - Widths: below the cap plus two insets (384 px) the Toast's left edge is
+    `inset-inline` from the left border and its right edge `inset-inline` from the
+    right border; at exactly the cap plus two insets and above it the Toast equals
+    `toast.geometry.max-width` and its right edge is `inset-inline` from the right
+    border; the region and its list add no `overflow` clipping and no horizontal
+    scrollbar appears.
+  - Gap: the vertical distance between consecutive Toasts equals
+    `toast-region.spacing.gap` at rest and after every reflow ends; the region's CSS
+    applies it as the flex gap through `var(--toast-region-spacing-gap)`, with no
+    margin on the Toast items and no raw pixel value.
+  - Unlimited Toasts: with more Toasts queued than fit in the viewport (for example 20) every one is rendered in newest-first order, none is hidden or dropped, the
+    region adds no scrolling, `overflow` clipping, or cap, and `closeAllToasts()`
+    closes them all, oldest first; the queue is constructed without
+    `maxVisibleToasts`.
+  - Top offset: without `offsetTop` the topmost Toast's top edge is
+    `toast-region.spacing.inset-block-start` from the viewport top; with
+    `offsetTop="64px"` it is 64 px; with `offsetTop="var(--app-header-height)"` and
+    the property defined on the document root it equals the resolved value and
+    follows a change of the property; `undefined` and `''` behave as not supplied;
+    no Toast's top edge is above the offset at rest or in any frame of the enter,
+    exit, or reflow; the region element carries the inline custom property
+    `--toast-region-offset-top` only when `offsetTop` is supplied, and no other
+    inline style that carries a design value; the region's CSS reads the offset
+    only as
+    `var(--toast-region-offset-top, var(--toast-region-spacing-inset-block-start))`;
+    the fixed-header story's header is not covered and stays operable; pointer
+    events over the header and over the empty area next to a capped Toast reach the
+    page. Resolution limits: the region element is a child of `document.body`
+    (portaled), a `var(--x)` value defined on `:root`, `html`, or `body` resolves,
+    one defined only on a nested layout wrapper does not resolve and the Toasts sit
+    at the default `inset-block-start` through the CSS fallback, and an invalid
+    length makes the browser drop the `top` declaration; the component adds no
+    validation.
+  - Focus ring, direction, and stacking: the region and Toasts show the shared
+    focus ring and the region's stylesheet declares it only on `:focus-visible`; in
+    a right-to-left context the Toast row mirrors while the region stays top-right;
+    the region's CSS contains no `z-index`.
+  - `offsetTop` type shape: `string`, optional; omitting it is not a type error and
+    a number is a type error.
+  - Landmark, `F6` / `Shift+F6`, announcement, and focus checks above still pass
+    with the animation enabled and without `document.startViewTransition`.
+
+## Acceptance criteria
+
+- ToastRegion is a non-form component with the shared Storybook title
+  `Components/Toast`; its stories and docs live with Toast and are owned by
+  `Toast.spec.mdx`.
+- It is exported by name from `@jbcazaux/robe-ui` and
+  `@jbcazaux/robe-ui/ToastRegion` (with `ToastRegionProps`), shares one queue
+  instance with the service entries, and does not export the Toast item.
+- It is the single root renderer for the Toast family's shared queue, with caller
+  props the required `closeLabel: string` and the optional `offsetTop: string`
+  only, and it is not a standalone notification API.
+- A per-toast `closeLabel` overrides the region default for that Toast (an empty
+  per-toast value never falls back); ToastRegion ships no wording. `closeLabel` is
+  a plain `string`; in development a resolved empty or whitespace-only value throws
+  an `Error` naming `closeLabel`, and in production it passes through unchanged.
+- It uses installed React Aria Components ToastRegion behavior without recreating
+  queue, announcement, landmark, or focus behavior.
+- The Toast tokens (status surfaces, compact spacing and radius,
+  `toast.geometry.max-width`) and the Typography composition are documented in
+  `Toast.spec.mdx` and are not restated here.
+- The region is anchored top-right with the newest Toast on top; Toasts rest at
+  `toast-region.spacing.inset-inline` from the right and at `offsetTop` (or
+  `toast-region.spacing.inset-block-start`) from the top, fill the width between
+  the insets below 384 px and are capped at `toast.geometry.max-width` above it,
+  are separated by `toast-region.spacing.gap` through the region's flex gap, and
+  are unlimited in number; the three tokens are ToastRegion-owned; motion is as
+  specified in `Toast.spec.mdx` and changes no React Aria landmark, announcement,
+  focus, or keyboard behavior.
+- At the first enter frame the Toast and its shadow lie entirely beyond the right
+  border; the focusable region and Toasts show the shared focus ring; the region
+  sets no `z-index`; in a right-to-left context the Toast row mirrors while the
+  region stays top-right; the `offsetTop` limits are as documented above.

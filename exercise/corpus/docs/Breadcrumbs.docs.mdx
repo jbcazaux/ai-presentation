@@ -1,0 +1,91 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+import * as BreadcrumbStories from './Breadcrumbs.stories'
+
+<Meta of={BreadcrumbStories} />
+
+# Breadcrumbs
+
+## Purpose and usage
+
+Breadcrumbs shows the ordered path from a broader location to the current page
+or resource. Earlier locations navigate to their destinations; the final item
+announces the current location. Use it when a page sits within a recognizable
+hierarchy. Keep the current location last and omit its destination.
+
+## Basic usage
+
+Provide the path as `items` or as explicit `Breadcrumb` children. Items can use
+visible text, an icon with visible text, or a named icon alone.
+
+```tsx
+import { Breadcrumbs } from '@jbcazaux/robe-ui/Breadcrumbs'
+
+function ProjectPath() {
+  return (
+    <Breadcrumbs
+      items={[
+        { href: '/', label: 'Home' },
+        { href: '/projects', label: 'Projects' },
+        { href: '/projects/favorites', label: 'Favorites' },
+        { label: 'Current project' },
+      ]}
+    />
+  )
+}
+```
+
+<Canvas of={BreadcrumbStories.DataItems} />
+
+## Advanced usage
+
+When a path is long, `maxItems` keeps the first and final locations visible and
+places a named button between them. Supply a localized `expandLabel` whenever
+you set `maxItems`. Activating the button reveals the full path and moves focus
+to the first newly revealed location.
+
+```tsx
+function LongProjectPath() {
+  return (
+    <Breadcrumbs
+      expandLabel="Show all breadcrumbs"
+      items={[
+        { href: '/', label: 'Home' },
+        { href: '/organizations', label: 'Organizations' },
+        { href: '/organizations/acme', label: 'Acme Corporation' },
+        { href: '/organizations/acme/engineering', label: 'Engineering' },
+        { label: 'Quarterly planning' },
+      ]}
+      maxItems={3}
+    />
+  )
+}
+```
+
+For client-side routing, pass React Aria's complete anchor props to the
+application router link. When a label-only route change should reset an
+explicit-child trail's expanded state, key the root by the route.
+
+```tsx
+import NextLink from 'next/link'
+import {
+  Breadcrumb,
+  Breadcrumbs,
+} from '@jbcazaux/robe-ui/Breadcrumbs'
+
+function RoutedProjectPath({ pathname, pageTitle }) {
+  return (
+    <Breadcrumbs
+      key={pathname}
+      expandLabel="Show all breadcrumbs"
+      maxItems={3}
+      renderLink={(props) => <NextLink {...props} />}
+    >
+      <Breadcrumb href="/">Home</Breadcrumb>
+      <Breadcrumb href="/projects">Projects</Breadcrumb>
+      <Breadcrumb>{pageTitle}</Breadcrumb>
+    </Breadcrumbs>
+  )
+}
+```
+
+<Canvas of={BreadcrumbStories.ExpandedData} />

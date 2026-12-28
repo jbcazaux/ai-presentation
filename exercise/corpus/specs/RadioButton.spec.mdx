@@ -1,0 +1,210 @@
+# RadioButton
+
+## Component classification
+
+- Participates in HTML forms: **yes**
+- Storybook title: `Components/Form/Radio/RadioButton`
+
+## Implementation foundation
+
+Compose React Aria Components `RadioField` and `RadioButton`, using
+`SelectionIndicator` for the selection mark. RadioGroup context owns
+single-selection and keyboard navigation behavior; do not recreate the radio
+interaction pattern.
+
+## Purpose
+
+A RadioButton represents one option in a set of mutually exclusive options.
+
+Use RadioButtons inside a RadioGroup when the user may select only one option
+from a related set. Use a Checkbox when an option may be selected or cleared
+independently. A RadioButton must not be used outside a RadioGroup.
+
+## Anatomy
+
+- Field: implemented with React Aria Components `RadioField`
+- Button: implemented with React Aria Components `RadioButton`
+  - Circular selection indicator: implemented with React Aria Components
+    `SelectionIndicator`
+  - Visible label: rendered with Typography using the `content` variant
+
+`RadioField` supplies the option value and receives selection, validation,
+read-only, and group-disabled state from RadioGroup. `RadioButton` is the
+interactive area containing the indicator and label. RadioGroup owns the
+selected value; an individual RadioButton does not own independent selection
+state.
+
+## Variants
+
+- primary
+- secondary
+- destructive
+
+## Sizes
+
+- medium
+- large
+
+The label uses the corresponding Typography size:
+
+| RadioButton size | Typography size |
+| ---------------- | --------------- |
+| `medium`         | `md`            |
+| `large`          | `lg`            |
+
+The label passes `scale="ui"` to Typography explicitly, so its text size does
+not vary with the viewport. Typography's default `fluid` scale must not be used
+for the label.
+
+## States
+
+- unselected
+- selected
+- hovered
+- pressed
+- focus-visible
+- disabled
+- read-only, inherited from RadioGroup
+- invalid, inherited from RadioGroup
+
+Selected state uses the active variant color tokens. An unselected indicator
+is empty and outlined in every variant: it uses the shared
+`radiobutton.unselected.*` tokens, and the variant fill appears only once the
+option is selected. An unselected hovered or pressed indicator uses the
+`hover` tokens. Disabled takes precedence over selection and interaction
+states. RadioButton has no indeterminate state.
+
+## Behavior
+
+- Selects its value with pointer input.
+- Selects its value with Space when focused.
+- Arrow-key navigation within RadioGroup moves focus and selection according to
+  React Aria Components behavior.
+- Selecting one RadioButton deselects the previously selected RadioButton.
+- Activating the selected RadioButton does not clear the group selection.
+- Does not change selection while disabled or while its RadioGroup is disabled
+  or read-only.
+- A RadioButton may be disabled independently without disabling its siblings.
+- Selection is controlled or uncontrolled by RadioGroup; RadioButton does not
+  expose `isSelected`, `defaultSelected`, or an item-level `onChange` prop.
+- Uses React Aria Components state attributes for styling; interaction behavior
+  must not be recreated with handwritten event handlers.
+
+## Accessibility
+
+- Every RadioButton has a visible label so users can compare all mutually
+  exclusive options exposed by the group.
+- The indicator and label form one interactive target through `RadioButton`.
+- Keyboard focus must be clearly visible.
+- Selected state must not be conveyed by color alone.
+- Disabled, read-only, and invalid states must be exposed accessibly and must
+  not be conveyed by visual styling alone.
+- The component must support high-contrast/forced-colors mode.
+
+## Content guidelines
+
+- Use a short label that clearly distinguishes the option from its siblings.
+- Keep labels grammatically parallel within the same RadioGroup.
+- Write labels as choices rather than actions.
+- Do not use punctuation unless necessary.
+
+## Public API
+
+The component composes React Aria Components `RadioField`, `RadioButton`, and
+`SelectionIndicator`. Unchanged field props are inherited from the installed
+`react-aria-components@1.22.1` `RadioFieldProps` type via
+`Omit<RadioFieldProps, 'children' | 'className' | 'isInvalid' | 'isReadOnly' |
+'isRequired' | 'style' | 'value'>`. The wrapper replaces `children` and `value`
+and excludes group-level validation or styling props. All other forwarded
+props, including `isDisabled`, focus, events, DOM, and ARIA props, retain their
+upstream types; they are not redeclared below.
+
+| Prop       | Type                                  | Default   | Description                                                        |
+| ---------- | ------------------------------------- | --------- | ------------------------------------------------------------------ |
+| `value`    | `string`                              | none      | Required unique, non-empty value supplied to the containing group. |
+| `variant`  | `primary \| secondary \| destructive` | `primary` | Visual importance.                                                 |
+| `size`     | `medium \| large`                     | `medium`  | Control and label size.                                            |
+| `children` | `ReactNode`                           | none      | Required visible RadioButton label.                                |
+
+## Token contract
+
+Variant color tokens live under `radiobutton.{variant}` in
+`tokens/components.json`:
+
+- `background.{default | hover | pressed | disabled}` colors the circular
+  indicator surface.
+- `content.{default | disabled}` colors the selected mark.
+- `border.{default | hover | pressed | disabled}` colors the circular indicator
+  border.
+
+Unselected tokens live under `radiobutton.unselected` and apply to every
+variant:
+
+- `background.{default | hover | disabled}` colors the empty indicator:
+  `colors.surface.default`, `colors.surface.default`, and
+  `colors.surface.subtle`.
+- `border.{default | hover | disabled}` colors its outline:
+  `colors.border.default`, `colors.border.strong`, and `colors.border.subtle`.
+
+They alias the same semantic tokens as `checkbox.unselected`. The unselected
+outline identifies an unselected option, so it keeps 3:1: 3.44:1 light and
+5.24:1 dark against the indicator, and 3.25:1 light and 5.60:1 dark against the
+page canvas. The disabled outline is exempt.
+
+RadioButton variant tokens alias the same semantic color tokens as the matching
+Checkbox variant. RadioButton has no focus-ring tokens: the focus-visible state
+uses the shared focus ring (`colors.focus.ring`, `focus.ring.width`,
+`focus.ring.offset`; see the Component Authoring Standard), drawn as an outline
+on the indicator. Component CSS must consume RadioButton tokens and must not
+reference Checkbox tokens or raw color values.
+
+The token contract intentionally matches Checkbox and adds no physical size,
+spacing, border-width, or radius tokens.
+
+## Required examples
+
+- All variants and sizes
+- Selected and unselected
+- Disabled item in an enabled group
+- Disabled selected item
+- Read-only group item
+- Invalid group item
+
+## Required tests
+
+- Accessibility checks for every story.
+- Pointer input selects the RadioButton and deselects the previous selection.
+- Space selects the focused RadioButton.
+- Arrow keys move focus and selection between enabled RadioButtons.
+- Activating the selected RadioButton does not clear the selection.
+- An individually disabled RadioButton cannot be selected and is skipped by
+  keyboard navigation without disabling its siblings.
+- Group-disabled and read-only states prevent selection changes.
+- Exactly one RadioButton may be selected at a time.
+- The visible label supplies the RadioButton accessible name.
+- The rendered label text uses the Typography `ui` scale, not `fluid`.
+- All React Aria Components state attributes select the expected token-backed
+  styles.
+- For every variant, an unselected indicator has the `radiobutton.unselected`
+  background and border in its default, hovered, pressed (the `hover`
+  tokens), and disabled states, and a selected indicator has its variant's
+  `background.default` and `border.default`.
+
+## Acceptance criteria
+
+- The implementation composes `RadioField`, `RadioButton`, and
+  `SelectionIndicator` from React Aria Components.
+- RadioButton is only supported as a child of RadioGroup and requires a unique,
+  non-empty string value.
+- Selection state is owned by RadioGroup; RadioButton exposes no independent
+  controlled or uncontrolled selection API.
+- All variants and sizes use tokens.
+- The label is required and uses the Typography `content` variant and the size
+  corresponding to the RadioButton size, with `scale="ui"`.
+- Background, content, and border colors use `radiobutton.*` component tokens;
+  an unselected indicator is empty and outlined with the
+  `radiobutton.unselected` tokens in every variant.
+- Focus-visible state is visually distinct.
+- No raw design values appear in component CSS.
+- React Aria Components provides all interaction and accessibility behavior.
+- All documented keyboard behavior is tested.

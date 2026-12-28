@@ -1,0 +1,264 @@
+# Spinner
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Spinner`
+
+## Purpose
+
+Spinner indicates that work is in progress with a compact circular indicator.
+
+## Implementation foundation
+
+Spinner does not use React Aria Components. Render a native `span` host with
+`role="status"` and a required `aria-label`. The host exposes the named status
+and the role's implicit polite live-region behavior. Render the visual arc as a
+child hidden from assistive technology; do not use a progress element or add a
+progressbar role.
+
+## Anatomy
+
+- A circular visual indicator with a visible arc spanning 270 degrees.
+- A native `span` status host that names the ongoing activity through
+  `aria-label`.
+
+## Sizes
+
+Spinner supports `small`, `medium`, and `large`, with `medium` as the default.
+Its diameter follows the existing Button icon size scale:
+
+| Spinner size | Diameter |
+| ------------ | -------- |
+| `small`      | 16       |
+| `medium`     | 20       |
+| `large`      | 24       |
+
+## Behavior
+
+- Spinner communicates ongoing, indeterminate work. It does not report a
+  numeric value or accept progress updates.
+- Under the normal motion preference, the fixed 270-degree arc rotates
+  continuously using existing semantic motion tokens for continuous loading.
+- When `prefers-reduced-motion: reduce` is active, the arc does not animate; its
+  static appearance remains visible.
+- `size` defaults to `medium`. `arcColor` defaults to `primary` and selects the
+  arc color from `ContentColor`, or `inherit` to follow the parent's color.
+- Spinner is not interactive, focusable, or keyboard-operable.
+- Spinner has no decorative mode: it always renders its named status host and
+  always requires a nonempty `aria-label`. A component that uses Spinner as a
+  purely visual indicator, such as the pending Button, renders it inside its
+  own subtree that is hidden from assistive technology, still passes the
+  required `aria-label`, and supplies the accessible name itself.
+- Spinner always renders its named status host, and the consumer cannot change
+  that. A consumer cannot make the host focusable, hide it from assistive
+  technology, or change its role or live-region semantics, because `tabIndex`,
+  `aria-hidden`, `role`, `aria-live`, and the other attributes that are not
+  listed in the Public API are not forwarded. See Forwarded attributes.
+
+## Accessibility and motion
+
+- Use a native `span` with `role="status"` and a required, nonempty
+  `aria-label` that describes the ongoing activity, such as `Loading results`.
+- The status role supplies polite live-region semantics. Do not add a separate
+  live region or progressbar semantics.
+- Hide the visual arc from assistive technology so it does not duplicate the
+  status name. The named status remains exposed when reduced motion is active.
+- Spinner has no keyboard behavior and must not enter the tab order.
+- No consumer attribute changes these semantics: `tabIndex`, `aria-hidden`,
+  `role`, `aria-live`, `aria-busy`, `aria-value*`, and `aria-labelledby` are not
+  forwarded, so the status host stays exposed as a `status` named by its
+  `aria-label`.
+- The reduced-motion preference stops rotation completely while keeping the
+  static arc perceivable.
+- Preserve the indicator in forced-colors mode. Check its essential
+  non-text-color contrast against its intended adjacent surface in each theme,
+  meeting the shared standard's 3:1 threshold.
+- With `arcColor="inherit"`, the arc is not switched to `CanvasText` in
+  forced-colors mode and keeps the background image that draws it. It inherits
+  the parent's color value. Forced colors does not replace an author color that
+  is only inherited, so the parent must set a system color for the arc to
+  follow, as the pending Button does with `ButtonText`. Its contrast against the
+  surface is the responsibility of the context that supplies the color; the
+  explicit color pairings in the token contract do not apply to `inherit`.
+
+## Public API
+
+| Prop               | Type                                                                                                                         | Default   | Description                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `size`             | `small \| medium \| large`                                                                                                   | `medium`  | Selects the diameter from the established Spinner size scale.                                                |
+| `arcColor`         | `ContentColor` (`brand \| error \| inverse \| neutral \| primary \| secondary \| subtle \| success \| warning`) `\| inherit` | `primary` | Selects the arc color, or `inherit` to follow the parent's color.                                            |
+| `aria-label`       | `string`                                                                                                                     | none      | Required nonempty accessible name for the status host.                                                       |
+| `className`        | `string`                                                                                                                     | none      | Adds a consumer class name to the status host, merged with Spinner's own class with the consumer class last. |
+| `id`               | `string`                                                                                                                     | none      | Sets the `id` of the status host.                                                                            |
+| `aria-describedby` | `string`                                                                                                                     | none      | Associates the status host with the element or elements that describe it.                                    |
+| `data-*`           | Any `data-*` attribute                                                                                                       | none      | Reaches the status host unchanged, such as a test or hook attribute.                                         |
+
+### Forwarded attributes
+
+Spinner forwards exactly `className`, `id`, `aria-describedby`, and `data-*`
+attributes to the status host, and no other attribute. `className` is merged
+with Spinner's own class, with the consumer class last.
+
+Everything else a `span` could take is not part of the public API and is neither
+forwarded nor applied. In particular, Spinner does not forward `tabIndex`,
+`aria-hidden`, `aria-live`, `aria-busy`, `aria-valuenow` and the other
+`aria-value*` attributes, `aria-labelledby`, `role`, `style`, `children`, or
+event handlers. The status host's name comes only from `aria-label`, and its
+role and live-region semantics come only from Spinner.
+
+This contract is stated as what reaches the DOM. The component's props type
+excludes the attributes that TypeScript can exclude, but TypeScript accepts any
+hyphenated JSX attribute (`aria-*`, `data-*`) whatever the props type says.
+Spinner therefore ignores a hyphenated attribute other than `aria-label`,
+`aria-describedby`, and `data-*` even when it is passed.
+
+### `arcColor` `inherit` exception
+
+`arcColor`, Typography's `textColor`, and Separator's `lineColor` accept the
+generated `ContentColor` values plus the documented `inherit` option. Each
+declares the exception on its prop without exporting a separate color type.
+
+Rationale: Button's pending indicator must have the same current content color
+as the Button's label and icons for every variant, including `ghost`, whose
+color comes from the surrounding context. Button gives its icon slots no
+independent color, so Spinner itself must offer a way to follow the parent's
+color.
+
+Constraints on the exception:
+
+- `inherit` is the only value added to the generated `ContentColor` values.
+- `inherit` draws the arc in the inherited `currentcolor`. It is not a color
+  value and not a semantic content color, and it applies no
+  `spinner.arc-color.*` token.
+- `ContentColor` itself remains the unmodified generated type; the `inherit`
+  option is not added to it and no separate color type or alias is exported.
+- The default stays `primary`. `inherit` is applied only when requested.
+
+## Token contract
+
+`arcColor` uses one Spinner component alias for each `ContentColor` role:
+
+| `ContentColor` | Spinner token                 | Semantic alias             | Intended surface         |
+| -------------- | ----------------------------- | -------------------------- | ------------------------ |
+| `primary`      | `spinner.arc-color.primary`   | `colors.content.primary`   | `colors.surface.default` |
+| `secondary`    | `spinner.arc-color.secondary` | `colors.content.secondary` | `colors.surface.default` |
+| `subtle`       | `spinner.arc-color.subtle`    | `colors.content.subtle`    | `colors.surface.default` |
+| `inverse`      | `spinner.arc-color.inverse`   | `colors.content.inverse`   | `colors.surface.inverse` |
+| `brand`        | `spinner.arc-color.brand`     | `colors.content.brand`     | `colors.surface.default` |
+| `error`        | `spinner.arc-color.error`     | `colors.content.error`     | `colors.surface.default` |
+| `neutral`      | `spinner.arc-color.neutral`   | `colors.content.neutral`   | `colors.surface.default` |
+| `success`      | `spinner.arc-color.success`   | `colors.content.success`   | `colors.surface.default` |
+| `warning`      | `spinner.arc-color.warning`   | `colors.content.warning`   | `colors.surface.default` |
+
+The 270-degree arc sweep uses `spinner.arc-sweep`, a DTCG `number` token with
+the value `270`, interpreted as degrees. The arc stroke uses
+`spinner.stroke-width`, which aliases `dimensions.4`.
+
+Spinner diameters use existing Button icon-size dimensions:
+
+| Spinner size | Diameter token            | Alias           | Value |
+| ------------ | ------------------------- | --------------- | ----- |
+| `small`      | `spinner.small.diameter`  | `dimensions.md` | 16    |
+| `medium`     | `spinner.medium.diameter` | `dimensions.20` | 20    |
+| `large`      | `spinner.large.diameter`  | `dimensions.lg` | 24    |
+
+For normal rotation, `spinner.motion.loading.{duration,easing,count}` aliases
+`motion.loading.{duration,easing,count}`. Under
+`prefers-reduced-motion: reduce`, use
+`spinner.motion.reduced.{duration,easing,count}`, which aliases
+`motion.reduced.{duration,easing,count}` so the animation has zero duration and
+one iteration while the static arc remains visible.
+
+Check each arc and surface pair above against the shared 3:1 non-text contrast
+threshold in light and dark themes, including `neutral` on both the default
+surface and the canvas used for the visual examples. Use the inverse arc color
+on the inverse surface.
+
+`arcColor="inherit"` needs no color token: it draws the arc in the inherited
+`currentcolor`. Diameter, stroke, and motion tokens are unchanged.
+
+## Required examples
+
+- Default Spinner with a contextual accessible name.
+- Small, medium, and large Spinner instances with explicit `arcColor` values.
+- Each `ContentColor` on its intended adjacent surface.
+- Spinner in a context that makes its in-progress purpose clear.
+- Spinner with the system reduced-motion preference active.
+- Spinner with `arcColor="inherit"` inside parents that set different colors.
+
+## Required checks
+
+- Storybook accessibility checks cover each documented example.
+- The native status host has the required accessible name from `aria-label` and
+  exposes status semantics.
+- The visual arc is hidden from assistive technology; the status is not exposed
+  as a progressbar and has no numeric value.
+- Each size uses its documented diameter role, and each `ContentColor` value
+  selects the corresponding semantic content-color role. Type-check the shared
+  values and `inherit`; reject `info`, `information`, and unrestricted strings.
+- `arcColor="inherit"` draws the arc in the parent's computed color, applies no
+  `spinner.arc-color.*` token, and follows a change of the parent's color. In
+  forced-colors mode it follows a system color set on its parent, stays visible,
+  and is not switched to `CanvasText`.
+- The visible arc spans 270 degrees and uses the stroke-width token.
+- The arc rotates under the normal motion preference and stops when reduced
+  motion is requested.
+- The static reduced-motion presentation remains perceivable and meets the
+  shared non-text contrast requirement in supported themes and forced-colors
+  mode.
+- Spinner has no keyboard interaction or tab stop.
+- A Spinner given `tabIndex`, `aria-hidden`, `aria-live`, and an event handler,
+  passed past the types, is not focusable, stays in the accessibility tree as a
+  `status` named by its `aria-label`, and does not forward those attributes: the
+  host has no `tabindex`, `aria-hidden`, or `aria-live` attribute and no handler
+  is attached.
+- `className`, `id`, `aria-describedby`, and a `data-*` attribute reach the
+  status host, and the consumer class is merged with Spinner's own class, last.
+
+### Visual tests
+
+`Spinner.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+The arc is static because of the emulated reduced-motion preference.
+
+| Screenshot            | Props                                                                                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spinner-{size}`      | Every `size` (`small`, `medium`, `large`) with the default `arcColor`.                                                                                    |
+| `spinner-arc-colors`  | Every `ContentColor` at the default `size`, each labeled with its name. Show `inverse` on the inverse surface and the other colors on the canvas surface. |
+| `spinner-arc-inherit` | `arcColor="inherit"` at the default `size` inside a parent that sets the `error` content color.                                                           |
+
+## Acceptance criteria
+
+- Spinner uses a native `span` host with `role="status"`, a required accessible
+  name, and no React Aria Components.
+- The public size values are `small`, `medium`, and `large`, defaulting to
+  `medium`; their diameters follow the 16/20/24 Button icon scale.
+- `arcColor` uses `ContentColor` plus the documented `inherit` option and
+  defaults to `primary`.
+- `arcColor="inherit"` draws the arc in the inherited color, needs no color
+  token, and in forced-colors mode follows a system color set on its parent.
+- The status host exposes a named status while the visual arc is hidden from
+  assistive technology; no progressbar or numeric progress semantics are added.
+- The visible arc has a 270-degree sweep, and stroke width uses
+  `dimensions.4`.
+- Continuous rotation uses existing semantic motion roles and stops under
+  `prefers-reduced-motion: reduce`.
+- The arc meets the shared contrast and forced-colors requirements.
+- Spinner forwards exactly `className` (merged with its own class, consumer
+  class last), `id`, `aria-describedby`, and `data-*` attributes to the status
+  host. No other attribute is forwarded, so a consumer cannot make it focusable,
+  hide it from assistive technology, or change its role or live-region
+  semantics.
+
+## Workflow status
+
+The user approved the shared `ContentColor` specification revision on
+2026-12-03 and the resolved neutral arc role on 2026-12-04.
+Penpot token synchronization passed on 2026-12-04 in `02 - Components`,
+with exact catalog parity and no unresolved tokens in either theme.
+The 27 revised Spinner variants and inherited-color examples were approved in
+Penpot on 2026-12-04. React implementation is authorized.

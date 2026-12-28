@@ -1,0 +1,564 @@
+# Slider
+
+## Component classification
+
+- Participates in HTML forms: **yes**, through the internal native range inputs.
+- Storybook title: `Components/Form/Slider`.
+- Generation step: #21 after Modal, depending on Typography (#1).
+  This component is listed at that position in the generation order.
+
+## Purpose and implementation foundation
+
+Slider selects one or more numeric values within a bounded range. Compose
+installed `react-aria-components@1.22.1` `Slider`, `Label`, `SliderOutput`,
+`SliderTrack`, `SliderFill`, and `SliderThumb`, with the shared Typography
+component for all visible text. React Aria owns values, pointer and keyboard
+interaction, focus, accessible relationships, formatting, and input semantics.
+
+The requested [official Slider documentation](https://react-aria.adobe.com/Slider)
+supplies the composition and scalar/multiple-value interaction pattern. Only
+`Slider` is publicly exported. Label, Output, Track, Fill, and Thumb remain
+internal; callers configure the documented Slider props rather than supplying
+children, DOM render overrides, or compound parts. State-based `className`
+functions remain supported.
+
+### Verified primitive evidence
+
+Checked against the installed package on 2026-12-01; no implementation was
+created to establish these facts:
+
+- `react-aria-components/dist/types/src/Slider.d.ts` declares generic
+  `SliderProps<T>`, inheriting `AriaSliderProps<T>`, render props, slot props,
+  and global DOM attributes. `T` is `number | number[]`. Root props omit
+  primitive `label`; `label` below is the design-system adapter.
+- That declaration and `dist/types/src/utils.d.ts` include function-valued
+  `className`, `children`, `style`, and the advanced DOM `render` override.
+  This contract excludes only the latter three from the inherited root API.
+- `react-aria-components/dist/private/Slider.js` renders the root, Track,
+  Fill, and Thumb as `div`, Output as `output`, and a visually hidden native
+  `input` inside each Thumb. `Label.js` renders `label` by default. Root ref
+  targets its `div`, rather than the hidden input.
+- `react-aria/dist/private/slider/useSlider.js` gives the root `role="group"`,
+  links the label and thumb inputs, and gives Output `for` referencing every
+  input and `aria-live="off"`. Label activation focuses the first input.
+  The track chooses the closest editable thumb on a pointer press.
+- `react-aria/dist/private/slider/useSliderThumb.js` supplies `type="range"`,
+  min/max/step/value, disabled, accessible orientation and formatted value
+  text. Description/detail references propagate from the root to each input.
+  `name` and `form` belong to Thumb props, not Slider root props. Thumb also
+  owns focus-related props that the root does not inherit.
+- `react-stately/dist/private/slider/useSliderState.js` defaults to minimum 0,
+  maximum 100, step 1, horizontal, enabled, and a single value at the minimum
+  when value/defaultValue are omitted. It constrains a thumb between its
+  neighbors. Formatting uses one number, a formatted range for two values,
+  and a localized list for more values. An empty array formats as empty text.
+- `Slider.js` supplies Fill geometry: minimum-to-thumb for a scalar (no offset
+  supplied), or first-to-last thumb for multiple values. It reverses logical
+  horizontal fill through inline positioning and grows vertical fill from
+  the bottom. Keep these primitive calculations and inline geometry; the
+  public `style` exclusion does not forbid React Aria's internal styles.
+- `react-aria/dist/types/src/slider/useSlider.d.ts`,
+  `react-stately/dist/types/src/slider/useSliderState.d.ts`, and
+  `@react-types/shared/src/dom.d.ts` were followed through inherited types.
+  The root has no `name`, `form`, `isReadOnly`, `isRequired`, `isInvalid`,
+  `validate`, `validationBehavior`, `autoFocus`, `tabIndex`, `role`, or global
+  keyboard/focus handler props. Do not invent these as forwarded root props.
+
+## API examples
+
+The smallest use renders the fixed composition, visible label, and current value:
+
+```tsx
+<Slider label="Volume" defaultValue={30} />
+```
+
+Controlled use preserves scalar event types and upstream number formatting:
+
+```tsx
+function OpacitySlider() {
+  const [opacity, setOpacity] = useState(0.5)
+  return (
+    <Slider
+      label="Opacity"
+      minValue={0}
+      maxValue={1}
+      step={0.01}
+      value={opacity}
+      onChange={setOpacity}
+      formatOptions={{ style: 'percent' }}
+      color="brand"
+    />
+  )
+}
+```
+
+Indexed adapters configure inaccessible internal thumb labels and native names:
+
+```tsx
+<form id="filters">
+  <Slider
+    label="Price range"
+    defaultValue={[20, 80]}
+    thumbLabels={['Minimum', 'Maximum']}
+    thumbNames={['minimumPrice', 'maximumPrice']}
+  />
+</form>
+
+<Slider
+  aria-label="Volume"
+  defaultValue={30}
+  thumbNames={['volume']}
+  form="settings"
+/>
+```
+
+The latter demonstrates external form association; a form with id `settings`
+must exist in the same document. `thumbNames` and `form` are explicit adapters
+to Thumb inputs, not root DOM attributes. Do not add a generic `thumbProps`
+escape hatch or publicly export internal parts.
+
+On a host using `colors.surface.inverse`, select the inverse Slider family:
+
+```tsx
+<Slider label="Volume" defaultValue={30} color="inverse" />
+```
+
+## Anatomy, layout, and typography
+
+- Root: React Aria Slider, containing a header followed by Track.
+- Header: optional Label and always-present Output, in that source order.
+- Label: value from `label`, rendered through Typography inside React Aria Label.
+- Output: React Aria SliderOutput; wrap its supplied `defaultChildren` in
+  Typography to retain React Aria's localized formatting.
+- Track: internal React Aria SliderTrack with internal Fill followed by one
+  indexed SliderThumb per value in React Aria state.
+- Fill: internal React Aria SliderFill with no public offset or independent
+  part-color prop.
+- Thumb: visible control and React Aria's visually hidden native range input.
+
+Label and Output use Typography `elementType="span"`, `variant="content"`,
+`size="md"`, and `scale="ui"`. On standard host surfaces both use
+`textColor="primary"`, changing to `subtle` when disabled. On the inverse
+host both use the inverse foreground while enabled and a subdued,
+inverse-compatible foreground when disabled. The disabled inverse foreground
+is resolved during token approval. This mapping is internal to Slider.
+
+Layout: Label aligns at inline start and Output at inline end in a
+wrapping header; when Label is absent, Output stays at inline end. Header
+precedes Track in both orientations. Long text wraps and grows the header,
+without overlap or clipping. Track fills available inline space horizontally;
+vertical Track has a token-defined usable block length. Root layout classes
+may constrain available space without replacing internal positioning.
+Thumb centers sit on the Track's axis. Fill remains within the Track. End
+thumbs and their shared focus outlines must remain visible outside the rail;
+do not clip the root or track. No icons, public sizes, or visual variants.
+
+## States and behavior
+
+- Supports controlled `value`/`onChange` and uncontrolled `defaultValue`.
+  Preserve generic scalar versus array callback types. A controlled caller
+  updates `value`; callbacks alone do not change a controlled rendered value.
+- Render thumbs from React Aria state, not from a separate duplicated value
+  owner. One thumb is rendered when both value props are omitted. A one-item
+  array still reports array callbacks. Two or more values render that many
+  thumbs; movement does not cross neighbors or reorder tab stops.
+- Consumers supply finite values in ascending order, finite min/max with
+  `minValue < maxValue`, and a positive finite step. Preserve upstream
+  clamping/snapping; do not silently sort arrays or invent invalid-input recovery.
+- An empty value array renders no thumbs, an empty Output, and an empty Fill;
+  retain this inherited boundary without inventing a fallback value. It is not
+  a useful operable slider example. Keep the thumb count stable while editing;
+  if a consumer removes a focused thumb, normal primitive/browser removal
+  behavior applies, with no custom focus transfer guarantee.
+- Pointer press/drag on Track or Thumb uses React Aria's nearest-thumb and
+  constrained movement. `onChange` reports updates and `onChangeEnd` reports
+  completion, including the primitive's keyboard completion behavior.
+- Track and Fill support their primitive hover state; Thumb supports hovered,
+  dragging, focused, and focus-visible states. Disabled prevents editing and
+  removes inputs from the tab sequence. Disabled visual treatment wins over
+  hover/dragging; dragging wins over hover. Focus-visible is an independent
+  shared outline on the corresponding visible Thumb while enabled.
+- One optional `color` prop selects a coordinated token family for Track,
+  Fill (the selected track), and every Thumb from `ContentColor`.
+  The default is `color="brand"`. The `inverse` choice coordinates these
+  parts with the inverse host, including the Label and Output foregrounds
+  defined above. The other choices keep the standard text mapping.
+  There is no independent part-color customization.
+- There is no public read-only, required, invalid, description-slot, error,
+  validation, or per-thumb disabled configuration. Consumers may associate
+  external descriptive content through the forwarded root ARIA props.
+- When `label` is omitted, null, or empty text, omit visible Label. Supply
+  `aria-label` or `aria-labelledby`. Inline label content must remain
+  non-interactive and provide meaningful visible text. Do not place controls
+  inside Label. When naming props coexist, retain React Aria's naming logic.
+- Output is always shown in this fixed API. It uses root
+  `formatOptions` and the surrounding React Aria locale. No custom formatter,
+  output children, hidden-output toggle, or extra live region is introduced.
+- No decorative transitions or animation. Values and positions update directly;
+  reduced-motion users receive the same immediate updates.
+- The approved contract applies no browser margin, padding, border, or
+  appearance reset. Any later reset requires observed need, a shared token role,
+  and its computed-style check under the shared standard.
+
+### Form behavior
+
+`thumbNames[index]` becomes that Thumb's `name`. Missing entries leave that
+input unnamed; extra entries are ignored. All rendered inputs receive `form`
+when supplied, otherwise their native containing form association applies.
+Successful named enabled inputs submit their numeric values as strings;
+Output and root submit nothing. Disabled inputs are omitted from FormData.
+Repeated names retain native repeated-entry behavior. React Aria handles form
+reset; verify uncontrolled reset to initial/default values and controlled reset
+requests without claiming the wrapper can override a controlled caller.
+No additional hidden inputs or form-validation adapter is included.
+
+## Keyboard and accessibility
+
+- Each enabled native range input is a Tab stop in stable thumb index order;
+  Shift+Tab traverses backwards. Root, Track, Fill, Label, and Output do not
+  add tab stops. The root group and every thumb must have accessible names.
+- A scalar thumb derives its group label; for multiple thumbs consumers supply
+  one meaningful `thumbLabels` entry per thumb, combined by React Aria with the
+  group name. The adapter passes each string as that Thumb's `aria-label`.
+  Missing labels must not trigger invented English fallback names.
+- Right/Up increase and Left/Down decrease in LTR. Horizontal arrows follow
+  React Aria locale direction in RTL. Home/End reach the active thumb's
+  available bounds, including its neighbors. PageUp/PageDown use the primitive
+  page amount; Shift+Arrow uses that larger movement. Preserve React Aria's
+  key handling and browser integration; do not recreate it on the root.
+- Locale direction must be consistent across the ancestor React Aria
+  I18nProvider and DOM direction. Forwarding root `dir` alone is not a new
+  locale provider and must not be documented as one. Cover vertical and RTL
+  pointer, keyboard, Fill, and thumb placement using the actual locale context.
+- Keep native min/max/value, orientation, disabled state, formatted value text,
+  label references, and description/detail references supplied by React Aria.
+  Output retains `aria-live="off"` so input value announcements are not doubled.
+- Keyboard focus uses the shared outline on the visible Thumb with no geometry
+  shift. Use `colors.focus.ring-inverse` when the Thumb sits directly on
+  `colors.surface.inverse`. Preserve rail, selected range, thumb boundary, and
+  focus visibility in forced-colors mode. Check actual contrast in both themes
+  for all nine coordinated families and their intended adjacent surfaces.
+- Ensure operable thumb hit areas meet the shared accessibility baseline;
+  the token phase must resolve target geometry and account for nearby thumbs.
+  Long text, zoom, increased root font size, and text-spacing overrides must
+  remain readable without clipping or overlap.
+
+## Content guidance
+
+Use a concise label naming the quantity, and choose a value format that makes
+units understandable. Multi-thumb names distinguish each thumb's meaning,
+for example Minimum and Maximum. Localize label content, thumb labels, and
+the ancestor locale; the wrapper does not invent translated control names.
+
+## Public API
+
+The inherited root API is `SliderProps<T>` exported by
+`react-aria-components@1.22.1`, imported below as `ReactAriaSliderProps<T>`,
+with exactly `children`, `style`, and `render` omitted. The complete props
+contract is this inherited type plus the component-specific props below:
+
+```tsx
+import type { SliderProps as ReactAriaSliderProps } from 'react-aria-components'
+
+type InheritedSliderProps<T extends number | number[]> = Omit<
+  ReactAriaSliderProps<T>,
+  'children' | 'style' | 'render'
+>
+```
+
+The exported `SliderProps<T extends number | number[] = number | number[]>`
+combines `InheritedSliderProps<T>` with the component-specific props in the
+table below. Only Slider and its props type are exported. Preserve generic
+inference for scalar and array values and callbacks. Slider accepts
+`React.Ref<HTMLDivElement>`; the root ref targets `HTMLDivElement`.
+The inherited type is verified in
+`react-aria-components/dist/types/src/Slider.d.ts` and its referenced types
+listed in the primitive evidence above; use the linked official Slider
+documentation for inherited behavior. Review this referenced surface when
+upgrading the dependency.
+
+| Prop          | Type                                                                                                            | Default | Description                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `label`       | `ReactNode`                                                                                                     | none    | Optional visible Label value, not children composition.                                              |
+| `color`       | `ContentColor` (`brand \| error \| inverse \| neutral \| primary \| secondary \| subtle \| success \| warning`) | `brand` | Selects the coordinated Track, Fill, and Thumb roles and the inverse host treatment when applicable. |
+| `thumbLabels` | `readonly string[]`                                                                                             | none    | Indexed Thumb accessible-name adapter; required by usage contract for multiple thumbs.               |
+| `thumbNames`  | `readonly string[]`                                                                                             | none    | Indexed Thumb native-name adapter; unnamed inputs are not submitted.                                 |
+| `form`        | `string`                                                                                                        | none    | Form-id adapter applied to every Thumb input.                                                        |
+
+The single palette prop uses the generated `ContentColor` directly.
+
+Forward every remaining inherited root prop with its upstream type and
+behavior, including function-valued `className`; merge caller classes with
+required Slider styling and preserve the upstream default class and state
+arguments. Inherited DOM event handlers target the root, rather than adapting
+events from Thumb inputs. The indexed adapters and `form` configure internal
+Thumb inputs; consume all component-specific props without leaking them onto
+the root DOM element.
+
+Strip `children`, `style`, and `render` at runtime as well as in TypeScript;
+untyped callers cannot replace composition, apply an inline style, or inject
+a DOM render override. Props outside the declared inherited API and the table
+are excluded. TypeScript's acceptance of arbitrary hyphenated JSX attributes
+does not extend this contract; retain the installed primitive's DOM filtering
+for forwarded props rather than accepting arbitrary HTML attributes.
+
+## Token contract
+
+Slider uses geometry, color, and state aliases under `slider` in
+`tokens/components.json`.
+
+### Coordinated colors and state mapping
+
+Each `color` selects `slider.<color>.background` and
+`slider.<color>.accent` together. The same mapping applies to every Thumb.
+Apply any state overlay to the affected part only.
+
+| Color       | Background alias         | Accent alias               | Light background / accent | Dark background / accent |
+| ----------- | ------------------------ | -------------------------- | ------------------------- | ------------------------ |
+| `neutral`   | `colors.surface.subtle`  | `colors.content.secondary` | `#f0f1f5` / `#525663`     | `#272a33` / `#d3d6dd`    |
+| `brand`     | `colors.brand.subtle`    | `colors.content.brand`     | `#f2f6ff` / `#3e41bc`     | `#191e3a` / `#a6b8ff`    |
+| `success`   | `colors.surface.success` | `colors.content.success`   | `#eefbf1` / `#006521`     | `#102616` / `#87d69d`    |
+| `warning`   | `colors.surface.warning` | `colors.content.warning`   | `#fff5e9` / `#7b3900`     | `#2e1c06` / `#ffd4a6`    |
+| `error`     | `colors.surface.error`   | `colors.content.error`     | `#fff1ef` / `#a8001e`     | `#361414` / `#ff9896`    |
+| `primary`   | `colors.surface.canvas`  | `colors.content.primary`   | `#f8f8fa` / `#14161d`     | `#0c0e14` / `#f8f8fa`    |
+| `secondary` | `colors.surface.default` | `colors.content.secondary` | `#ffffff` / `#525663`     | `#14161d` / `#d3d6dd`    |
+| `subtle`    | `colors.surface.default` | `colors.content.subtle`    | `#ffffff` / `#6a6e7b`     | `#14161d` / `#a1a4b0`    |
+| `inverse`   | `colors.surface.inverse` | `colors.content.inverse`   | `#14161d` / `#ffffff`     | `#f0f1f5` / `#0c0e14`    |
+
+Each family uses both roles across the rail, range, and Thumb.
+
+- Rail: selected-family background, with selected-family accent boundary.
+  The rail is the visual layer within the larger React Aria Track hit region.
+- Fill: selected-family accent background, drawn over the selected rail span.
+- Thumb: selected-family background interior and accent border. Its interior
+  contrasts with Fill; its border contrasts with the unselected rail and
+  surrounding surface. Accent joins accent at the outer Thumb-border/Fill
+  edge; the contrasting interior supplies the visible Thumb silhouette there.
+- Hover on standard hosts: composite `slider.overlay.hover -> {colors.overlay.hover}`
+  once over each hovered part's background, excluding its border. This is
+  neutral 950 (`#0c0e14`) at 8% in light and white at 8% in dark. Apply the rail overlay to its visual
+  layer, not a parent layer covering Fill or Thumb. Simultaneous parent/child
+  hover must not tint a child twice.
+- Dragging on standard hosts: the Thumb uses `slider.overlay.dragging -> {colors.overlay.pressed}`
+  instead of hover: neutral 950 at 12% in light and white at 12% in dark.
+  Track and Fill retain their own hover/default state.
+- Disabled wins over all interaction states. On standard host surfaces, use
+  `slider.disabled.background -> {colors.surface.subtle}` for rail and Thumb
+  interior, and `slider.disabled.accent -> {colors.content.subtle}` for Fill,
+  rail boundary, and Thumb border. No hover/dragging overlay or focus ring.
+- On the inverse host, composite `slider.inverse.overlay.hover`, which
+  aliases `colors.overlay.hover-inverse`, over the hovered rail or Thumb
+  interior. The dragging Thumb uses `slider.inverse.overlay.dragging`, which
+  aliases `colors.overlay.pressed-inverse`, in place of hover. These overlays
+  use neutral 100 (`#f0f1f5`) in light and neutral 950 (`#0c0e14`) in dark, at
+  8% and 16% respectively.
+  The Fill continues to use `slider.overlay.hover` when hovered. The rail
+  and Thumb borders keep their uncomposited family accent.
+- The disabled inverse rail and Thumb interior keep
+  `slider.inverse.background`. Use `slider.inverse.disabled.accent`, which
+  aliases `colors.surface.subtle`, for the disabled Fill, both boundaries,
+  and the foreground inherited by Label and Output. It resolves to
+  `#f0f1f5` in light and `#272a33` in dark. Disabled removes state overlays
+  and the focus ring on every host.
+
+### Approved geometry
+
+All paths below are approved Slider aliases to existing foundation tokens.
+The user approved these exact aliases and values separately from specification
+approval, and all twelve are authored in the component token JSON. The same
+geometry applies to horizontal and vertical orientations by exchanging physical
+axes.
+
+| Token                            | Existing alias               | Resolved value | Consumer                                                                    |
+| -------------------------------- | ---------------------------- | -------------- | --------------------------------------------------------------------------- |
+| `slider.track.thickness`         | `dimensions.6`               | 6px            | Outer visual rail and Fill cross-axis size, including rail border.          |
+| `slider.track.border-width`      | `borders.sm`                 | 1px            | Rail boundary, painted inside its 6px size.                                 |
+| `slider.track.radius`            | `radius.interactive.rounded` | 9999px         | Pill-shaped rail.                                                           |
+| `slider.fill.radius`             | `radius.interactive.rounded` | 9999px         | Pill-shaped selected Fill.                                                  |
+| `slider.thumb.size`              | `dimensions.lg`              | 24px           | Visible Thumb diameter and its 24 by 24px operable target, border included. |
+| `slider.thumb.border-width`      | `borders.md`                 | 2px            | Inner Thumb boundary; does not increase its diameter.                       |
+| `slider.thumb.radius`            | `radius.interactive.rounded` | 9999px         | Circular Thumb.                                                             |
+| `slider.layout.control-size`     | `dimensions.xl`              | 32px           | Track cross-axis hit region, centered around the rail and Thumb.            |
+| `slider.layout.edge-clearance`   | `dimensions.md`              | 16px           | Space outside each rail endpoint on its main axis.                          |
+| `slider.layout.header-track-gap` | `dimensions.sm`              | 8px            | Header to Track hit region, in both orientations.                           |
+| `slider.layout.label-output-gap` | `dimensions.sm`              | 8px            | Wrapping header row and column gap.                                         |
+| `slider.track.vertical-length`   | `dimensions.200`             | 200px          | Vertical distance between minimum and maximum Thumb centers.                |
+
+The 16px endpoint clearance equals the 12px Thumb radius plus the shared
+2px outline offset and 2px outline width. The 32px cross-axis region reserves
+the same extent around the axis, so the 24px control and focus outline fit
+without clipping or consuming the header gap. In horizontal layout, reserve
+16px before/after the usable rail inside the available root width. In vertical
+layout, reserve it above/below the 200px usable rail; the complete control
+region is 232px high and 32px wide. Both parts remain overflow-visible.
+These are layout spaces, not a reset of browser padding or margins.
+
+Every enabled Thumb casts `slider.thumb.shadow`, which aliases the theme-aware
+`shadow.raised`, so it reads as a knob above the rail; a disabled Thumb casts
+none. The shadow is drawn outside the Thumb's border box and changes neither
+its size nor its target; forced-colors mode removes it.
+
+A Thumb needs no invisible target expansion because its visible border box
+already meets a 24 by 24px target. Closely spaced or equal values can overlap
+Thumbs; do not enforce a new value separation or alter React Aria's nearest-
+thumb logic. Verify coincident/nearby Thumb pointer access and keyboard
+operability in implementation; the target dimensions alone do not prove that
+those rendered cases are usable.
+
+### Contrast requirements and host surfaces
+
+Use the standard color families on `colors.surface.canvas`,
+`colors.surface.default`, `colors.surface.subtle`, and
+`colors.surface.elevated` in both themes. Use `color="inverse"` on
+`colors.surface.inverse`.
+
+Measure the rail boundary and Fill against the host surface, the Fill against
+the unselected rail, the Thumb border against the rail, and the Thumb interior
+against the Fill. Cover default, hovered, and dragging combinations, including
+different states across parts, using the composited colors where overlays
+apply. The contrasting Thumb interior identifies it where its outer border
+meets the Fill in the same accent color.
+
+Check Label and Output against the host. Use `colors.content.primary`
+or `colors.content.subtle` for enabled or disabled standard-family text
+respectively. The inverse family uses `colors.content.inverse` while enabled
+and inherits `slider.inverse.disabled.accent` while disabled. Check the shared
+focus ring against the host, including the inverse ring on the inverse host.
+Browser review also checks the ring where it crosses
+the rail and near other Thumb outlines. Disabled parts remain distinguishable
+on both standard and inverse hosts, with the shared standard's contrast
+baseline applied to enabled controls. Slider uses the shared focus ring and
+defines no typography or motion tokens.
+
+## Required stories and checks
+
+- Stories and MDX show the simplest scalar example, controlled scalar and
+  array values, a two-thumb range, one-item array, and three thumbs with names.
+  Include defaults, custom bounds/step, formatting, disabled, focus-visible,
+  vertical, RTL, absent visible Label with explicit naming, and long text.
+- Show all nine `color` choices. Verify each selects its coordinated Track,
+  Fill, and Thumb roles and that omission selects `brand`. Show `inverse`
+  on the inverse host in enabled, focused, and disabled states in both themes.
+- Run accessibility checks for every story. Assert group and thumb naming,
+  independent thumb labels, output-to-input associations, formatted value text,
+  descriptions/details, disabled semantics, and no duplicate live announcements.
+- Exercise Tab/Shift+Tab order, arrows in both locale directions, Shift+Arrow,
+  Home/End, PageUp/PageDown, neighbor constraints, bounds, step snapping,
+  label activation, nearest-thumb pointer interaction, touch/drag, scalar/array
+  callback shapes, and `onChangeEnd`. Test controlled callers that retain
+  value as well as callers that update it. Cover equal neighboring values.
+- Verify no-content naming rules, omitted defaults, one/many/empty-array
+  boundaries, optional label, dynamic controlled values, and long localized
+  Output without an invented fallback or silent array sorting.
+- Verify FormData for scalar/multiple names, repeated and missing names,
+  disabled omission, external `form` association, and uncontrolled/controlled
+  form reset behavior through the actual primitive inputs.
+- Assert the Typography mapping and `ui` scale for both text parts, including
+  enabled and disabled colors on standard and inverse hosts. Check larger text
+  and text-spacing overrides.
+- Add identifiable Slider browser geometry coverage to the shared layout
+  registry, using `src/test/layout-geometry.ts`. Assert header order/wrapping,
+  rail/fill/thumb alignment and containment, endpoints, vertical/RTL geometry,
+  long labels/output, and unclipped focus rings. Visibility alone is insufficient.
+- Check that an enabled Thumb has the `slider.thumb.shadow` box shadow in light
+  and dark and a disabled Thumb has none.
+- Use `expectFocusRing` on each keyboard-focused visible Thumb, checking no
+  layout shift and the correct shared ring for the host. Check forced-colors
+  boundaries and all actual text/non-text contrast combinations in both themes.
+- Type-check the declared API, generic inference, array callbacks, refs,
+  className functions, indexed adapters, and all nine `ContentColor` values.
+  Reject `inherit`, `info`, `information`, unrestricted color strings, and the
+  excluded root/part props (including
+  `trackColor`, `thumbColor`, and `fillColor`), and unavailable compound exports.
+  Runtime-probe excluded children/style/render passed from JavaScript and ensure they cannot
+  replace composition or styles; retain supported callbacks/context/classes.
+- Screenshot representative default, range, vertical, RTL, disabled, focused,
+  long-content, and all color-set cases in light and dark themes. Check visual
+  prerequisites when that downstream gate is reached. Review corresponding
+  rendered states against approved Penpot and record identifiers/relationships.
+
+## Acceptance criteria
+
+- Only Slider and its props type are exported; internal composition is fixed.
+- Every installed root prop except children/style/render is accounted for and
+  forwarded with correct types and behavior, including state-based className.
+- Label and Output compose Typography with the specified standard and inverse
+  host mappings. Rail, Fill, Thumb, state, and spacing values use approved tokens.
+- The single optional `color` prop uses `ContentColor` and selects coordinated
+  Track, Fill, and Thumb roles. The `inverse` choice coordinates these roles
+  with the inverse host, including Label, Output, and keyboard focus.
+- Scalar/multiple values, keyboard/pointer behavior, naming, form adapters,
+  formatting, and focus retain React Aria ownership and are covered by checks.
+- Approved specification, tokens, Penpot, rendered geometry, and independent
+  validation agree before the component is considered complete.
+
+## Workflow status
+
+The user approved the shared `ContentColor` specification revision on
+2026-12-03 and the color families and inverse host mappings on 2026-12-04.
+Penpot token synchronization passed on 2026-12-04 in `02 - Components`,
+with exact catalog parity and no unresolved tokens in either theme.
+The 36 Slider variants and `Slider / Added colors and inverse states` review
+board were approved in Penpot on 2026-12-04. React implementation is
+authorized.
+
+### Prior specification and implementation evidence
+
+**Specification approved by the user on 2026-12-01**, including the `brand`
+default, adapter, text, and layout choices, the inherited API reference, and
+the #21 generation-order addition. This approval covered the prior six-color
+palette and standard hosts. Primitive source verification is recorded above.
+
+Documentation revision checks passed: repository lint (zero errors and eight
+existing warnings), repository formatting, skill validation for the three
+updated authoring/implementation/validation skills, and diff whitespace checks.
+
+The user approved the complete token proposal, including the 4px rail, 24px
+thumb, 32px interaction region, 16px endpoint clearance, 8px gaps, and 200px
+usable vertical track, on 2026-12-01. Token definition completed on 2026-12-01:
+28 approved aliases under `slider` resolve in both themes and have generated
+CSS variables. All 276 checked enabled non-text adjacency/surface pairs pass
+3:1; minimum internal contrast is 3.28:1 light and 3.68:1 dark. Token build,
+lint (zero errors, eight existing warnings), formatting, geometry-value, alias,
+generated-variable, and diff checks passed. Penpot token synchronization is
+complete on 2026-12-01 in `02 - Components`, page `Slider`.
+
+All seven managed catalogs match exactly by name, type, value, and description:
+primitives 118, semantic/display 25, semantic/motion 7, semantic/typography 24,
+semantic/light 32, semantic/dark 32, and components 461. The 28 Slider tokens
+were created; none were updated, replaced, or deleted. The 44 declared
+exclusions (13 primitives, 17 semantic/motion, 14 components) remain excluded,
+with no excluded-name destination tokens. Each theme has six active sets and
+667 active tokens; both resolve with zero unresolved references, typography
+numeric fields valid, and all three shadows resolved. Light was restored as
+the active theme. Unrecognized Slider dimensions reported as mapping
+candidates are `slider.track.thickness`, `slider.thumb.size`,
+`slider.layout.control-size`, `slider.layout.edge-clearance`, and
+`slider.track.vertical-length`; they remain Penpot `dimension` tokens.
+
+Penpot component authoring completed on 2026-12-01 in `02 - Components`, page
+`Slider` (`daf8cbb0-177d-8014-8009-07931ae3889c`). Reusable component set
+`Slider` (`f4a8d6b5-a05a-8039-8009-07a7858d90a8`) has exactly 24 valid variants
+for the six `color` values, two orientations, and enabled/disabled states.
+All three properties are exposed; no variant errors remain. The review board
+`Slider review examples` (`f4a8d6b5-a05a-8039-8009-07a9584676f8`) shows scalar,
+range, triple-thumb, hidden-label, disabled, focus-visible, long-output, RTL,
+vertical, hover, and dragging examples. Typography remains linked and token
+bindings and approved geometry were inspected. Range and triple-thumb examples
+use annotated token-bound overlays because Penpot does not allow structural
+edits inside linked component instances. Focus offset is shown by measured
+geometry because Penpot exposes no stroke-offset binding. PNG preview export
+timed out at the tool limit, so rendered preview is unverified.
+
+The user approved the Penpot composition on 2026-12-01. The 24-variant set and
+review board described above are approved. React implementation completed on
+2026-12-01. Focused Chromium checks passed: Slider browser tests 34/34 with
+`npx vitest --project=unit --run src/components/Slider/Slider.test.tsx`, and
+layout geometry registry 27/27 with
+`npx vitest --project=unit --run src/test/component-layout.test.tsx`. Visual
+regression passed in Docker on 2026-12-01 with `npm run test:visual`: 32
+Slider baselines cover the cases above plus Thumb hover, Thumb dragging, and
+Track hover in both themes. Reviewing them found the vertical rail drawn on
+the Track's start edge instead of centered under Fill and Thumb; the rail now
+uses `inset: 0 auto 0 50%`. Independent validation has not started; repository-wide
+type, lint, formatting, build, and Storybook gates remain for that validation.

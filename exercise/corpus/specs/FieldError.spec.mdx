@@ -1,0 +1,196 @@
+# FieldError
+
+## Component classification
+
+- Participates in HTML forms: **yes**
+- Storybook title: `Components/Form/FieldError`
+
+## Implementation foundation
+
+Compose React Aria Components `FieldError` inside its field validation
+context. React Aria Components owns when the message is rendered and its
+accessible relationship to the field; do not recreate that behavior.
+
+## Purpose
+
+A FieldError displays a validation error for a form field.
+
+Use a FieldError within a React Aria Components field when the field is invalid.
+Do not use it for form-level summaries, application errors, notifications, or
+standalone error text outside a field validation context.
+
+## Anatomy
+
+- Error message: implemented with React Aria Components `FieldError`, which
+  renders a `Text` element in the `errorMessage` slot, with its visible message
+  content wrapped in the design-system Typography component using
+  `elementType="span"`, `variant="content"`, `size="sm"`, and
+  `textColor="error"`
+- Containing field: a React Aria Components field that owns validation state,
+  validation timing, and the accessible relationship to the error message
+
+FieldError does not own validation state and does not validate a value. It
+reads the validation result supplied by its containing field.
+
+## Variants and sizes
+
+FieldError has no variants and no sizes.
+
+FieldError uses Typography `content/sm` and error text color consistently across
+field families. It passes `scale="ui"` to Typography explicitly, so the message
+size does not vary with the viewport; Typography's default `fluid` scale must
+not be used. It does not define spacing, positioning, or other layout values.
+
+## States
+
+- hidden: the containing field is not invalid, or there is no error content
+- invalid: the containing field is invalid and error content is available
+
+FieldError has no interaction, focus, disabled, or loading states.
+
+## Behavior
+
+- FieldError must be rendered within a compatible React Aria Components field
+  validation context.
+- When the containing field is not invalid, FieldError renders nothing.
+- When the containing field is invalid and `children` is omitted or `undefined`,
+  FieldError displays React Aria's `defaultChildren` from the validation result.
+- When `children` is provided with a non-null value, it replaces the default
+  validation-error content. A render function may derive content from the
+  validation result.
+- A `children` render function receives the React Aria validation result,
+  including `validationDetails`, `validationErrors`, and `defaultChildren`.
+- When resolved custom content is `null` or `undefined`, FieldError renders
+  nothing. Omitted or `undefined` `children` uses `defaultChildren`.
+- The default rendered element is a `span`. Consumers may use `elementType` to
+  select a valid element for the supplied content, such as `div` for
+  block-level content.
+- FieldError does not determine when validation runs, move focus, or announce
+  updates. Those behaviors belong to the containing field or form pattern.
+- React Aria Components owns validation-context behavior and the
+  `errorMessage` slot. These behaviors must not be recreated with handwritten
+  state or event handlers.
+
+## Accessibility
+
+- The containing field must expose its invalid state through the semantics
+  provided by React Aria Components.
+- React Aria Components must associate FieldError with its containing field.
+  Consumers are not required to provide or connect an error-message id.
+- If the field also has a description, the description and error message must
+  remain associated without replacing one another.
+- FieldError must not be focusable and must not alter the containing field's
+  keyboard behavior.
+- FieldError has no default `role="alert"` or `aria-live` behavior. Validation
+  timing and any live announcement strategy belong to the containing field or
+  form pattern so that messages are not announced unnecessarily while a user
+  is entering a value.
+- The visible text must identify the error. Color must not be the only means of
+  communicating the invalid state.
+- The error-content color must meet WCAG 2.2 AA contrast for normal text on
+  every supported surface.
+
+## Content guidelines
+
+- State what is wrong in concise, plain language.
+- When the correction is known, tell the user how to correct the value.
+- Refer to the field by its visible label or make the relationship clear from
+  the message's placement and programmatic association.
+- Prefer actionable text such as “Enter an email address in the format
+  name@example.com.” to generic text such as “Invalid value.”
+- Do not rely on an icon, color, or punctuation alone to communicate the error.
+- Avoid blaming language and unnecessary technical detail.
+- Localization belongs to the consuming application. When custom content is
+  omitted, React Aria may expose the browser's localized validation message.
+
+## Public API
+
+FieldError composes React Aria Components `FieldError`. Its unchanged public
+props come from the installed `react-aria-components@1.22.1` `FieldErrorProps`
+type in `react-aria-components`; they are not redeclared below. This includes
+the render, style, DOM, ARIA, and children surface. The wrapper adds a typed
+ref target of `HTMLElement`. It does not add a dedicated id or validation-state
+API.
+
+| Prop  | Type               | Default | Description                                           |
+| ----- | ------------------ | ------- | ----------------------------------------------------- |
+| `ref` | `Ref<HTMLElement>` | none    | References the rendered error element when it exists. |
+
+FieldError intentionally has no `isInvalid` prop. The containing field owns
+invalid state and supplies the validation result through React Aria context.
+
+## Token contract
+
+FieldError introduces one component token:
+
+| Token                 | Type    | Semantic alias         | Purpose                  |
+| --------------------- | ------- | ---------------------- | ------------------------ |
+| `field-error.content` | `color` | `colors.content.error` | Error-message text color |
+
+`colors.content.error` is the reusable, theme-aware semantic color for error
+text. Its light and dark theme values must meet the documented contrast
+requirement on supported surfaces.
+
+FieldError defines no typography tokens, spacing, dimension, border, radius,
+background, icon, focus, or state tokens. The Typography wrapper consumes the
+shared semantic typography tokens; component CSS must not introduce raw design
+values or override those typography values.
+
+## Required examples
+
+- Required invalid field using React Aria's default validation message
+- Invalid field with a custom text message
+- Invalid field with a validation-result render function
+- Valid field demonstrating that FieldError renders nothing
+- Field containing both description and error content
+- Block-level error content using a valid `elementType`
+
+## Required tests
+
+- Accessibility checks for every story.
+- FieldError renders nothing when the containing field is valid.
+- FieldError renders nothing outside an invalid validation result.
+- An invalid field displays React Aria's default validation message when
+  `children` is omitted or `undefined`.
+- Custom children replace the default validation message.
+- A render function receives `validationDetails`, `validationErrors`, and
+  `defaultChildren` and controls the rendered content.
+- Custom `null` content and a render function returning `null` or `undefined`
+  render no error text; omitted or `undefined` children still use the default.
+- Default, custom, and render-function content all use Typography
+  `content/sm` with `textColor="error"`, and all of them use the Typography `ui`
+  scale, not `fluid`.
+- The error message is associated with its containing invalid field without a
+  consumer-provided id.
+- A description and error message are both associated with the containing
+  field.
+- The containing field exposes its invalid state accessibly.
+- The default element is a `span`, and `elementType` changes the element
+  without changing validation behavior or association.
+- FieldError is not focusable, is skipped by Tab, and introduces no keyboard
+  interaction.
+- FieldError has no default alert or live-region role.
+- Compatible DOM properties, `className`, `style`, and `ref` are forwarded.
+- The generated `--field-error-content` CSS variable exists and resolves in
+  light and dark themes.
+
+## Acceptance criteria
+
+- The implementation composes React Aria Components `FieldError` and preserves
+  its validation-result and render-prop behavior.
+- FieldError works only through a compatible React Aria field validation
+  context and does not introduce standalone validation state.
+- React Aria Components owns invalid-only rendering and the accessible
+  relationship between the field and error message.
+- Consumers do not need to supply or connect an error-message id.
+- The component has no variants, sizes, icons, interactions, focus behavior,
+  live-region behavior, or component-owned layout.
+- The only component design value is `field-error.content`, which aliases
+  `colors.content.error`.
+- FieldError wraps all resolved content in Typography with
+  `elementType="span"`, `variant="content"`, `size="sm"`, `scale="ui"`, and
+  `textColor="error"`, and introduces no raw design values.
+- Error content is visible text, is not communicated by color alone, and meets
+  the documented contrast requirement on supported surfaces.
+- All documented validation, association, keyboard, and accessibility behavior
+  is tested.

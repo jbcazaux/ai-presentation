@@ -1,0 +1,206 @@
+# Checkbox
+
+## Component classification
+
+- Participates in HTML forms: **yes**
+- Storybook title: `Components/Form/Checkbox/Checkbox`
+
+## Implementation foundation
+
+Compose React Aria Components `CheckboxField` and `CheckboxButton`. They own
+the Checkbox's form, selection, labeling, focus, and interaction behavior. Use
+their documented state attributes for styling; do not recreate the Checkbox
+interaction pattern.
+
+## Purpose
+
+A Checkbox allows a user to select or deselect an option.
+
+Use a Checkbox when multiple options may be selected independently. Use a
+RadioGroup when the user must choose exactly one option from a set.
+
+## Anatomy
+
+- Field: implemented with React Aria Components `CheckboxField`
+- Button: implemented with React Aria Components `CheckboxButton`
+  - Box
+  - Decorative CSS-drawn check or indeterminate mark inside the box
+  - Optional label: rendered with Typography using the `content` variant
+
+The box and its decorative mark are hidden from assistive technology. React
+Aria exposes the selected or indeterminate state through the Checkbox
+semantics; the mark is not text and does not use Typography.
+
+The box is 20px square in `medium` and 24px in `large`. The check mark is an L
+drawn with two `borders.md` (2px) borders, narrower than it is tall (6 by 10px
+in `medium`, 8 by 12px in `large`), turned 45 degrees and lifted by 1px so the
+turned shape looks centered in the box. The indeterminate mark is a horizontal
+bar `borders.md` thick, 10px wide in `medium` and 12px in `large`. Both marks
+use the box's content color.
+
+`CheckboxField` owns selection, validation, form, and disabled state.
+`CheckboxButton` is the interactive area containing the box and optional label.
+
+## Variants
+
+- primary
+- secondary
+- destructive
+
+## Sizes
+
+- medium
+- large
+
+The optional label uses the corresponding Typography size:
+
+| Checkbox size | Typography size |
+| ------------- | --------------- |
+| `medium`      | `md`            |
+| `large`       | `lg`            |
+
+The label passes `scale="ui"` to Typography explicitly, so its text size does
+not vary with the viewport. Typography's default `fluid` scale must not be used
+for the label.
+
+## States
+
+- unselected
+- selected
+- indeterminate
+- hovered
+- pressed
+- focus-visible
+- disabled
+
+Selected and indeterminate states use the same variant color tokens. An
+unselected box is empty and outlined in every variant: it uses the shared
+`checkbox.unselected.*` tokens, and the variant fill appears only once the box
+is selected or indeterminate. An unselected hovered or pressed box uses the
+`hover` tokens. Disabled takes precedence over selection and interaction
+states.
+
+## Behavior
+
+- Toggles with pointer input.
+- Toggles with Space when focused.
+- Does not toggle while disabled.
+- Supports controlled selection with `isSelected` and `onChange`.
+- Supports uncontrolled selection with `defaultSelected`.
+- `isIndeterminate` is presentational and overrides the selected visual.
+- Supports native form submission through `name` and `value`.
+- Uses React Aria Components state attributes for styling; interaction behavior
+  must not be recreated with handwritten event handlers.
+
+## Accessibility
+
+- A visible label is optional, but every Checkbox must have an accessible name.
+- When no label is rendered, the consumer must provide `aria-label` or
+  `aria-labelledby`.
+- The box and label form one interactive target through `CheckboxButton`.
+- Keyboard focus must be clearly visible.
+- Selected and indeterminate states must not be conveyed by color alone.
+- The component must support high-contrast/forced-colors mode.
+
+## Content guidelines
+
+- Use a short label that describes the option.
+- Write labels as statements rather than actions.
+- Do not use punctuation unless necessary.
+- An unlabeled Checkbox is appropriate only when context supplies an equivalent
+  accessible name, such as a labeled table column.
+
+## Public API
+
+The component composes React Aria Components `CheckboxField` and
+`CheckboxButton`. Unchanged field props come from the installed
+`react-aria-components@1.22.1` `CheckboxFieldProps` type via
+`Omit<CheckboxFieldProps, 'aria-label' | 'aria-labelledby' | 'children' |
+'className' | 'style'>`. The wrapper replaces `children` and the accessible-name
+relationship; all other forwarded props, including selection state, callbacks,
+form, validation, DOM, and ARIA props, retain their upstream types. It does not
+redeclare or enumerate those inherited props.
+
+| Prop              | Type                                  | Default   | Description                                      |
+| ----------------- | ------------------------------------- | --------- | ------------------------------------------------ |
+| `variant`         | `primary \| secondary \| destructive` | `primary` | Visual importance                                |
+| `size`            | `medium \| large`                     | `medium`  | Control and label size                           |
+| `children`        | `ReactNode`                           | none      | Optional visible label                           |
+| `aria-label`      | `string`                              | none      | Accessible name when no visible label is present |
+| `aria-labelledby` | `string`                              | none      | References an external accessible label          |
+
+At least one visible label (`children`) or accessible name (`aria-label` or
+`aria-labelledby`) is required by the component's discriminated prop type.
+
+## Token contract
+
+Variant color tokens live under `checkbox.{variant}` in
+`tokens/components.json`:
+
+- `background.{default | hover | pressed | disabled}` colors the box.
+- `content.{default | disabled}` colors the check mark or indeterminate mark.
+- `border.{default | hover | pressed | disabled}` colors the box border.
+
+Unselected tokens live under `checkbox.unselected` and apply to every variant:
+
+- `background.{default | hover | disabled}` colors the empty box:
+  `colors.surface.default`, `colors.surface.default`, and
+  `colors.surface.subtle`.
+- `border.{default | hover | disabled}` colors its outline:
+  `colors.border.default`, `colors.border.strong`, and `colors.border.subtle`.
+
+The unselected outline is the boundary that identifies an unchecked
+Checkbox, so it keeps 3:1: `colors.border.default` measures 3.44:1 light and
+5.24:1 dark against the box, and 3.25:1 light and 5.60:1 dark against the page
+canvas. The disabled outline is exempt.
+
+Checkbox variant tokens alias the same semantic color tokens as the matching
+Button variant. Checkbox has no focus-ring tokens: the focus-visible state uses
+the shared focus ring (`colors.focus.ring`, `focus.ring.width`,
+`focus.ring.offset`; see the Component Authoring Standard), drawn as an outline
+on the box. Component CSS must consume Checkbox tokens and must not reference
+Button tokens or raw color values.
+
+## Required examples
+
+- All variants and sizes
+- Selected and unselected
+- Indeterminate
+- Disabled
+- With a visible label
+- Without a visible label and with an accessible name
+
+## Required tests
+
+- Accessibility checks for every story.
+- Space toggles the Checkbox when focused.
+- Pointer input toggles the Checkbox.
+- Disabled prevents keyboard and pointer changes.
+- Controlled and uncontrolled selection work.
+- Indeterminate state is exposed accessibly and uses the mixed-state visual.
+- An unlabeled Checkbox has an accessible name.
+- The rendered label text uses the Typography `ui` scale, not `fluid`.
+- All React Aria Components state attributes select the expected token-backed
+  styles.
+- For every variant, an unselected box has the `checkbox.unselected`
+  background and border in its default, hovered, pressed (the `hover` tokens),
+  and disabled states, and a selected or indeterminate box has its variant's
+  `background.default` and `border.default`.
+- The check mark measures 6 by 10px in `medium` and 8 by 12px in `large`, with
+  2px borders; the indeterminate bar is 2px thick, 10px wide in `medium` and
+  12px in `large`.
+
+## Acceptance criteria
+
+- The implementation composes `CheckboxField` and `CheckboxButton` from React
+  Aria Components.
+- All variants and sizes use tokens.
+- The label is optional and uses the Typography `content` variant and the size
+  corresponding to the Checkbox size, with `scale="ui"`.
+- Background, content, and border colors use `checkbox.*` component tokens;
+  an unselected box is empty and outlined with the `checkbox.unselected`
+  tokens in every variant.
+- Focus-visible state is visually distinct.
+- No raw design values appear in component CSS.
+- React Aria Components provides all interaction and accessibility behavior.
+- All documented keyboard behavior is tested.

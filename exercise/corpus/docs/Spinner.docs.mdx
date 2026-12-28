@@ -1,0 +1,66 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as SpinnerStories from './Spinner.stories'
+
+<Meta of={SpinnerStories} />
+
+# Spinner
+
+## Purpose and usage
+
+Spinner indicates that indeterminate work is in progress. Give it a short,
+contextual accessible name that describes the activity.
+
+## Basic usage
+
+```tsx
+import { Spinner } from '@jbcazaux/robe-ui'
+
+export function LoadingResults() {
+  return <Spinner aria-label="Loading results" />
+}
+```
+
+<Canvas of={SpinnerStories.Playground} />
+
+## Advanced usage
+
+### Following the surrounding color
+
+Set `arcColor="inherit"` when the Spinner sits in a context that already defines
+the color, such as the pending indicator of a Button. The arc is drawn in the
+color inherited from its parent. Forced-colors mode does not replace a color
+that is only inherited, so the parent must set a system color, such as
+`ButtonText` as the pending Button does, for the arc to follow it. The context
+is also responsible for providing enough contrast against its surface.
+
+```tsx
+import { Spinner } from '@jbcazaux/robe-ui'
+
+export function InheritedSpinner() {
+  return <Spinner arcColor="inherit" aria-label="Saving" />
+}
+```
+
+<Canvas of={SpinnerStories.InheritedColor} />
+
+### Using a Spinner as a purely visual indicator
+
+Spinner always renders its named status, and a consumer cannot hide it, change
+its role, or make it focusable: it forwards only `className`, `id`,
+`aria-describedby`, and `data-*` attributes. When another element already
+supplies the accessible name, as the pending Button does, render the Spinner
+inside a container that is hidden from assistive technology and still give the
+Spinner its required `aria-label`.
+
+```tsx
+import { Spinner } from '@jbcazaux/robe-ui'
+
+export function VisualIndicator() {
+  return (
+    <span aria-hidden="true">
+      <Spinner arcColor="inherit" aria-label="Saving" />
+    </span>
+  )
+}
+```

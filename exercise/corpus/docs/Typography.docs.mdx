@@ -1,0 +1,178 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as TypographyStories from './Typography.stories'
+
+<Meta of={TypographyStories} />
+
+# Typography
+
+## Purpose and usage
+
+Typography applies consistent, token-based text styling while preserving the
+meaning of the rendered HTML element. Use the content style for body and
+supporting text, and the title style for text that introduces a section.
+
+Typography has two type scales, selected with `scale`:
+
+- `fluid` (the default) grows smoothly with the viewport width. Use it for
+  reading content and titles, such as headings, body copy, and editorial text.
+- `ui` is fixed and does not change with the viewport. Use it for the text of
+  UI controls, such as buttons, inputs, tabs, chips, and menus.
+
+Both scales follow the browser's font-size setting and page zoom.
+
+## Basic usage
+
+Choose the HTML element to match the content's role in the document.
+
+```tsx
+import { Typography } from '@jbcazaux/robe-ui'
+
+export function ArticleSection() {
+  return (
+    <section>
+      <Typography elementType="h2" variant="title">
+        Account details
+      </Typography>
+      <Typography elementType="p">
+        Keep your contact information up to date.
+      </Typography>
+    </section>
+  )
+}
+```
+
+<Canvas of={TypographyStories.AllStyles} />
+
+## Advanced usage
+
+### Scale
+
+`scale` defaults to `fluid`, so omitting it is the same as `scale="fluid"`. It
+changes only the font size; it never changes the rendered element, role, or
+accessible name.
+
+```tsx
+import { Typography } from '@jbcazaux/robe-ui'
+
+export function Scales() {
+  return (
+    <>
+      <Typography elementType="p">Fluid by default</Typography>
+      <Typography elementType="p" scale="fluid">
+        The same as omitting scale
+      </Typography>
+      <Typography elementType="p" scale="ui">
+        Fixed size
+      </Typography>
+    </>
+  )
+}
+```
+
+<Canvas of={TypographyStories.UiAndFluidSideBySide} />
+
+A fluid style is bounded by a minimum and a maximum size. It reaches the minimum
+at a 320px viewport and the maximum at 1440px, and stays constant outside that
+range. Containers that hold fluid text must allow it to reflow.
+
+<Canvas of={TypographyStories.FluidMidViewport} />
+
+Typography sets no fixed height or width, so long text wraps at the edge of its
+container and the block grows with the text.
+
+<Canvas of={TypographyStories.LongWrappingContent} />
+
+Text inside a UI control must pass `scale="ui"`, because the default scale would
+make the control text viewport dependent. Controls of this library, such as
+Button, already do. Do not give a custom control a fixed height: use a minimum
+height so the control grows when the text grows, for example when the user
+raises the browser's font size.
+
+```tsx
+import { Typography } from '@jbcazaux/robe-ui'
+
+export function ControlLabel() {
+  return (
+    <button type="button" style={{ minBlockSize: '2.75rem' }}>
+      <Typography scale="ui" textColor="inherit">
+        Save changes
+      </Typography>
+    </button>
+  )
+}
+```
+
+Button composes Typography with `scale="ui"`: its text keeps the same size at
+every viewport width, and the Button grows with its text.
+
+<Canvas of={TypographyStories.UiControlGrowsWithText} />
+
+### Inline text
+
+Typography renders a `span` by default, so it can sit inside running text. Each
+Typography sets its own type style and does not inherit the size of the text
+around it. Pass the same `variant`, `size`, and `scale` as the surrounding text,
+and change only what should differ, such as `textColor`.
+
+```tsx
+import { Typography } from '@jbcazaux/robe-ui'
+
+export function TrialNotice() {
+  return (
+    <Typography elementType="p">
+      Your trial ends in <Typography textColor="error">3 days</Typography>.
+    </Typography>
+  )
+}
+```
+
+<Canvas of={TypographyStories.InlineText} />
+
+### Spacing
+
+Typography removes the margin of the element it renders, so a `p` or a heading
+has no margin of its own. The surrounding layout sets the spacing around text.
+
+### Style and semantics
+
+The visual variant does not determine document semantics. For example, use the
+title style on a paragraph when the text should look like a title but should
+not create a heading in the document outline.
+
+```tsx
+import { Typography } from '@jbcazaux/robe-ui'
+
+export function StyledIntroductoryText() {
+  return (
+    <Typography elementType="p" variant="title">
+      Your account at a glance
+    </Typography>
+  )
+}
+```
+
+In the same way, choose the heading level for the document outline, not for its
+size: every level can share one style.
+
+<Canvas of={TypographyStories.HeadingLevels} />
+
+Use `textColor="inherit"` when the text sits in a context that already defines
+its color, such as the label of a `ghost` Button inside a colored Alert. The
+text then follows its parent's color instead of a semantic content color. The
+parent is responsible for providing a color with enough contrast against its
+surface in every supported theme.
+
+```tsx
+import { Typography } from '@jbcazaux/robe-ui'
+
+export function InheritedColorText() {
+  return (
+    <div style={{ color: 'var(--colors-content-error)' }}>
+      <Typography textColor="inherit">Follows the parent color</Typography>
+    </div>
+  )
+}
+```
+
+<Canvas of={TypographyStories.InheritedColor} />

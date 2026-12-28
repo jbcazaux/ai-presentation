@@ -1,0 +1,262 @@
+# RadioGroup
+
+## Component classification
+
+- Participates in HTML forms: **yes**
+- Storybook title: `Components/Form/Radio/RadioGroup`
+
+## Implementation foundation
+
+Compose React Aria Components `RadioGroup`, `Label`, and `Text`, with the
+existing design-system `RadioButton` items, `FieldError`, and `Typography`. React Aria
+Components owns single selection, focus management, form, validation,
+labeling, and keyboard behavior; do not recreate those interactions.
+
+## Purpose
+
+A RadioGroup allows a user to select one option from a related set of mutually
+exclusive options.
+
+Use a RadioGroup when all choices should be visible and only one may be
+selected. Use a CheckboxGroup when zero or more options may be selected
+independently.
+
+## Anatomy
+
+- Group: implemented with React Aria Components `RadioGroup`
+- Optional visible label: implemented with React Aria Components `Label`, with
+  its text rendered by Typography
+- RadioButton items: the design-system RadioButton component, each with a unique
+  `value`
+- Optional description: implemented with React Aria Components `Text` using the
+  `description` slot, with its text rendered by Typography
+- Optional error message: implemented with the design-system `FieldError`, which
+  wraps the custom or default validation message in Typography using
+  `variant="content"`, `size="sm"`, and `textColor="error"`
+
+The group passes `errorMessage` directly as FieldError children. When omitted,
+FieldError uses React Aria's default validation message. `RadioGroup` owns the
+single selected value, group disabled and read-only state, validation, form
+behavior, labeling, keyboard focus management, and relationships to description
+and error content. Each RadioButton owns its individual visual and
+pointer-interaction state.
+
+## Variants and sizes
+
+RadioGroup has two orientation variants:
+
+- `vertical`: arranges RadioButton items along the block axis. This is the
+  default.
+- `horizontal`: arranges RadioButton items along the inline axis.
+
+React Aria Components exposes the selected orientation on the group root
+through `data-orientation="vertical"` or `data-orientation="horizontal"`.
+
+RadioGroup has no sizes. Orientation defines only the arrangement axis; it does
+not prescribe spacing, alignment, wrapping, or other visual styling. Library
+consumers style those properties for their usage.
+
+### Label and description text
+
+The label and description use the fixed Typography mapping below. Both pass
+`scale="ui"` explicitly, so their size does not vary with the viewport;
+Typography's default `fluid` scale must not be used. The error message keeps
+the shared FieldError presentation (`content`, `sm`, `ui`, `error`).
+
+| Part        | Typography variant | Typography size | `textColor`                         |
+| ----------- | ------------------ | --------------- | ----------------------------------- |
+| Label       | `content`          | `md`            | `primary`; `subtle` when disabled   |
+| Description | `content`          | `sm`            | `secondary`; `subtle` when disabled |
+
+The colors follow the group's disabled state, which React Aria Components
+exposes to the group's render props. Read-only keeps the default colors.
+Invalid state does not recolor the label or the description: the error message
+carries it, as in Checkbox and Switch.
+
+The label, the items, the description, and the error message each start on a
+new line, in that order, so an error message is shown below the description
+rather than beside it. Component CSS makes the description and the error
+message block-level for this; it adds no spacing.
+
+## States
+
+- no selection
+- one selected value
+- disabled
+- read-only
+- required
+- invalid
+
+The selected state belongs to exactly one RadioButton and is represented by the
+group's scalar value. Disabled and read-only state set on the group applies to
+every RadioButton in the group.
+
+## Behavior
+
+- Allows zero or one selected value unless validation requires a selection.
+- Supports controlled selection with `value` and `onChange`.
+- Supports uncontrolled selection with `defaultValue`.
+- Calls `onChange` with the newly selected RadioButton value.
+- Each RadioButton in the group must have a unique, non-empty string `value`.
+- Selecting a RadioButton replaces the previous selection; selecting the active
+  RadioButton again does not clear it.
+- A group-level `isRequired` requires one RadioButton to be selected.
+- Group-level `isDisabled` prevents selection changes and disables every item.
+- Group-level `isReadOnly` prevents selection changes without disabling the
+  items.
+- `name` submits the single selected RadioButton value through its native input.
+- Tab moves focus into and out of the group. Within the group, React Aria
+  Components manages focus and selection with the arrow keys, skipping disabled
+  items.
+- Uses React Aria Components for group state, validation, form integration,
+  labeling, keyboard focus management, and interaction. These behaviors must
+  not be recreated with handwritten event handlers.
+- `orientation` selects the arrangement axis and corresponding
+  `data-orientation` value without changing the single-selection contract.
+
+## Accessibility
+
+- Every RadioGroup must have an accessible name.
+- Prefer a visible `label`. If no visible label is rendered, the consumer must
+  provide `aria-label` or `aria-labelledby`.
+- The group label, description, and error message must be associated through
+  the relationships provided by React Aria Components.
+- RadioButtons form one keyboard navigation group: Tab enters or leaves the
+  group, and arrow keys move between enabled options and update selection.
+- Disabled and read-only behavior must be exposed accessibly and must not be
+  conveyed by visual styling alone.
+- Invalid state and error content must be exposed to assistive technologies.
+
+## Content guidelines
+
+- Use a short group label that states the question or category shared by all
+  options.
+- Use concise RadioButton labels that are distinct and grammatically parallel.
+- Present mutually exclusive options only; do not mix independent choices in a
+  RadioGroup.
+- Use the description for guidance that applies to the entire group.
+- Use the error message to explain how to resolve an invalid selection.
+
+## Public API
+
+The component composes React Aria Components `RadioGroup`, `Label`, `Text`, and
+`FieldError`, and renders the label and description text with Typography. Unchanged group props are inherited from the installed
+`react-aria-components@1.22.1` `RadioGroupProps` type via
+`Omit<RadioGroupProps, 'children' | 'aria-label' | 'aria-labelledby'>`. The
+wrapper replaces `children` and the accessible-name combination, and adds its
+visible label, description, and error message adapters. `orientation` keeps its
+upstream type; the wrapper defaults it to `vertical`. Other forwarded props, including selection,
+validation, form, class, style, focus, events, and DOM props, retain their
+upstream types; they are not redeclared below.
+
+| Prop              | Type                                                         | Default | Description                                                      |
+| ----------------- | ------------------------------------------------------------ | ------- | ---------------------------------------------------------------- |
+| `children`        | `ReactNode`                                                  | none    | Required RadioButton items rendered in the group.                |
+| `label`           | `ReactNode`                                                  | none    | Optional visible group label.                                    |
+| `description`     | `ReactNode`                                                  | none    | Optional guidance associated with the group.                     |
+| `errorMessage`    | `ReactNode \| ((validation: ValidationResult) => ReactNode)` | none    | Optional group validation message.                               |
+| `aria-label`      | `string`                                                     | none    | Required when no visible label or `aria-labelledby` is supplied. |
+| `aria-labelledby` | `string`                                                     | none    | Required when no visible label or `aria-label` is supplied.      |
+
+Provide a visible label or at least one accessible-name prop. The name
+attributes retain their React Aria types and are constrained by the wrapper's
+label union.
+
+## Token contract
+
+RadioGroup defines no component tokens. Its label and description take their
+type and color from Typography, through the `variant`, `size`, `scale`, and
+`textColor` values in the mapping above. Orientation determines whether the
+items are arranged vertically or horizontally, but spacing, alignment,
+wrapping, and other visual styling depend on the consumer's usage. Styling
+supplied by a consumer must not replace or interfere with React Aria Components
+behavior, semantics, state attributes, or accessible relationships.
+
+The RadioButton items retain their own `radiobutton.*` token contract.
+
+## Required examples
+
+- Uncontrolled group with a visible label
+- Controlled group showing the selected value
+- Group with no initial selection
+- Group with description text
+- Required group with an error message
+- Disabled group
+- Read-only group
+- Group containing one individually disabled RadioButton
+- Group without a visible label and with an accessible name
+- Vertical orientation
+- Horizontal orientation
+
+## Required tests
+
+- Accessibility checks for every story.
+- A visible label provides the group accessible name.
+- `aria-label` or `aria-labelledby` names a group without a visible label.
+- Pointer input selects exactly one RadioButton.
+- Space selects the focused RadioButton.
+- Tab enters and leaves the group without visiting every enabled RadioButton as
+  a separate tab stop.
+- Arrow keys move focus and selection between enabled RadioButtons, skip
+  disabled items, and preserve exactly one selection.
+- Activating the selected RadioButton does not clear the selection.
+- Controlled and uncontrolled scalar values work.
+- `onChange` receives the newly selected string value.
+- Disabled and read-only groups prevent selection changes.
+- A disabled group exposes every RadioButton as disabled.
+- A required group with no selection is invalid according to the selected
+  validation behavior.
+- Description and error content are associated with the group; error content
+  uses the shared FieldError Typography presentation.
+- The visible label renders Typography `content` `md` on the `ui` scale with the
+  `primary` text color, and `subtle` when the group is disabled.
+- The description renders Typography `content` `sm` on the `ui` scale with the
+  `secondary` text color, and `subtle` when the group is disabled.
+- The description and the error message are block-level, and the error message
+  starts below the description.
+- `name` and `form` support native form submission of one selected value.
+- Omitting `orientation` produces the same arrangement and
+  `data-orientation` value as `orientation="vertical"`.
+- Each orientation arranges the RadioButton items along the documented axis and
+  exposes the matching `data-orientation` value.
+- Consumer `className` and `style` values are forwarded to the group root.
+
+### Visual tests
+
+`RadioGroup.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+All cases render a visible `label`, a `description`, three RadioButton items, and
+one value selected.
+
+| Screenshot               | Props                                                            |
+| ------------------------ | ---------------------------------------------------------------- |
+| `radio-group-vertical`   | `orientation="vertical"`.                                        |
+| `radio-group-horizontal` | `orientation="horizontal"`.                                      |
+| `radio-group-disabled`   | `isDisabled`.                                                    |
+| `radio-group-invalid`    | `isInvalid` with an `errorMessage`, shown below the description. |
+
+## Acceptance criteria
+
+- The implementation composes React Aria Components `RadioGroup`, `Label`,
+  `Text`, and `FieldError`, and renders the label and description text with
+  Typography on the `ui` scale.
+- The design-system RadioButton works as a group item and supplies its value
+  through React Aria Components context.
+- React Aria Components owns single selection, focus management, validation,
+  form, labeling, keyboard, and pointer behavior.
+- At most one RadioButton is selected, and group-owned state uses a scalar
+  string value rather than an array.
+- Setting `isDisabled` on RadioGroup disables all contained RadioButtons.
+- The component exposes exactly the `vertical` and `horizontal` orientation
+  variants, with `vertical` as the default, and exposes no size API.
+- Orientation changes the RadioButton item arrangement axis without changing
+  the single-selection, validation, or form contract.
+- RadioGroup introduces no design tokens or raw design values; any
+  component-owned CSS is limited to the structural orientation axis and to
+  placing the description and error message on their own lines.
+- Consumers can style and arrange the group without changing its semantic or
+  interactive behavior.
+- All documented keyboard behavior and accessibility relationships are tested.

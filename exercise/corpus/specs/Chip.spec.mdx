@@ -1,0 +1,342 @@
+# Chip
+
+## Component classification
+
+- Participates in HTML forms: **no**.
+- Storybook title: `Components/Chip`.
+
+## Purpose
+
+Chip presents a short, static piece of labeled information with a selected
+visual `type`. It has nine types, two sizes, and optional leading and trailing
+icons. It does not select, remove, navigate, submit, or announce itself as a
+status message.
+
+## Implementation foundation
+
+No React Aria Components primitive applies to this non-interactive label, and
+none is used, as requested. Render a native `span` with no widget role or
+interactive behavior. Compose Typography for visible text and use shared icon
+components when the caller provides icons. Do not recreate selection, button,
+or dismissal behavior.
+
+## Anatomy
+
+- Container: the Chip's `span`.
+- Optional leading icon, before the label.
+- Optional visible label, rendered as one line with Typography's `content`
+  variant and explicit `scale="ui"` so Chip text does not change with viewport
+  width.
+- Optional trailing icon, after the label.
+- For icon-only Chip, one-line visually hidden native text provides meaning to
+  assistive technology. The hidden text remains complete in the accessibility
+  tree; the visually hidden technique conceals it visually without truncating
+  its content.
+
+The icon slots accept caller-supplied icons in the same order and with the same
+`ReactNode` slot pattern as Button. The Chip does not choose an icon from its
+`type`; examples use existing shared icons.
+
+## Types, sizes, and states
+
+- Types come directly from the generated `ContentColor`.
+- Sizes: `small`, `large`.
+- Neither `type` nor `size` has a default; both are required.
+- Static Chip has no hovered, pressed, focus-visible, disabled,
+  selected, expanded, pending, or invalid state. If interactive behavior is
+  requested, its states and precedence require a revised contract.
+
+Type changes visual treatment only; it does not choose an icon or alter the
+text. Size changes token-backed geometry and the corresponding Typography and
+icon sizes. Neither changes static semantics. The label uses Button's size
+mapping:
+
+| Chip size | Typography size |
+| --------- | --------------- |
+| `small`   | `sm`            |
+| `large`   | `lg`            |
+
+Both sizes use Typography `variant="content"` and `scale="ui"`. Icon width and
+height are equal and use a Chip size role. Geometry is fixed by size rather
+than viewport width, while text still responds to browser font-size and zoom.
+
+## Behavior
+
+- Render the label in normal reading order, between any supplied icons.
+- Support text without icons, either icon with text, both icons with text, and
+  a leading-icon-only Chip. A trailing icon alone is unsupported.
+- Visible text is required when `leadingIcon` is absent. When visible text is
+  omitted, `leadingIcon` and a nonempty `accessibleLabel` are required and
+  `trailingIcon` is omitted. An empty Chip is unsupported.
+- Render the icon-only `accessibleLabel` as visually hidden native text inside
+  the Chip. Do not apply it as `aria-label` to the generic `span`.
+- Keep the Chip contents on one line. Apply `white-space: nowrap` to the Chip
+  content and to the icon-only visually hidden text so neither visible labels
+  nor hidden labels wrap.
+- Let the Chip grow horizontally to its content width for long labels. Do not
+  set a maximum width, clip, ellipsize, or otherwise hide any label or icon. If
+  an ancestor constrains the available inline space, the Chip still retains
+  its complete one-line content and any resulting overflow is owned by that
+  ancestor's layout or overflow policy.
+- Static Chip owns no state and exposes no activation, selection,
+  removal, or event callbacks.
+- Static Chip has no animation or transition.
+
+## Accessibility
+
+- The native `span` has no added role, is not focusable, is not in the tab
+  order, and has no keyboard behavior or focus indicator.
+- Expose visible label text as ordinary text to assistive technology. Hide
+  leading and trailing icons from the accessibility tree; the label must
+  convey the meaning without relying on an icon or color alone. For icon-only
+  Chip, hide the leading icon and expose `accessibleLabel` as visually hidden
+  one-line text in the `span` (`white-space: nowrap`), without assigning an
+  accessible name to a generic role. This native-text mechanism is required for
+  icon-only Chip, and its complete text must remain exposed to assistive
+  technology.
+- Do not add a live-region role or announcement. The host owns any dynamic
+  announcement when it inserts or changes a Chip.
+- Check the final text and icon colors against each type's surface in light
+  and dark themes. Normal text must meet 4.5:1 contrast; essential non-text
+  indicators must meet 3:1. Preserve text and icon visibility in forced-colors
+  mode; the label must carry meaning when colors are suppressed.
+- Static Chip has no motion, including under `prefers-reduced-motion`.
+
+## Content guidance
+
+Use a short, single-line label whose meaning is understandable without its icon
+or color. Labels may be long: Chip grows horizontally and keeps the complete
+label on one line without wrapping, clipping, or ellipsis. If an ancestor's
+layout cannot provide the required inline space, that ancestor owns the
+resulting overflow behavior. For icon-only Chip, provide a localized,
+single-line `accessibleLabel` that conveys the same meaning visible text would
+have provided; it is visually hidden but not truncated in the accessibility
+tree.
+
+Use `type="inverse"` when the Chip itself needs an inverted surface and
+foreground pair.
+
+## Public API
+
+Use a prop union: with visible `children`, either or both icon slots may be
+supplied and `accessibleLabel` is excluded; without `children`, require
+`leadingIcon` and `accessibleLabel`, and exclude `trailingIcon`. Exclude
+`boolean`, `null`, and `undefined` from required content in the TypeScript
+branches, as Button does. Reject empty or whitespace-only string content and
+`accessibleLabel` at runtime. Arbitrary `ReactNode` content must render
+meaningful text; the caller owns content whose emptiness static typing cannot
+establish.
+
+| Prop              | Type                                                                                                            | Default         | Description                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------- |
+| `type`            | `ContentColor` (`brand \| error \| inverse \| neutral \| primary \| secondary \| subtle \| success \| warning`) | none (required) | Selects the coordinated surface and text/icon roles.                                  |
+| `size`            | `small \| large`                                                                                                | none (required) | Selects geometry and Typography and icon size.                                        |
+| `children`        | `ReactNode`                                                                                                     | none            | Visible label rendered with Typography; required unless `leadingIcon` is supplied.    |
+| `leadingIcon`     | `ReactNode`                                                                                                     | none            | Decorative icon before text; required when `children` is omitted.                     |
+| `trailingIcon`    | `ReactNode`                                                                                                     | none            | Decorative icon after text; allowed only when `children` is present.                  |
+| `accessibleLabel` | `string`                                                                                                        | none            | Required only for icon-only Chip; rendered as visually hidden text, not `aria-label`. |
+
+Consumers import the generated `ContentColor` from the package root. The
+`ChipType` export is removed from the root and Chip subpath.
+
+No native `span` props are forwarded. In particular, `role`,
+`tabIndex`, `aria-*`, `data-*`, `style`, `color`, `className`, event handlers,
+and form attributes are not public props. A consumer can place Chip in a
+separate control when interaction is needed, but the control must own its
+semantics, accessible name, and keyboard behavior.
+
+Minimal use:
+
+```tsx
+<Chip type="neutral" size="small">
+  Draft
+</Chip>
+```
+
+Icon use, with a caller-supplied shared icon:
+
+```tsx
+<Chip
+  type="success"
+  size="large"
+  leadingIcon={<CheckCircleIcon aria-label="" />}
+>
+  Complete
+</Chip>
+```
+
+Icon-only use:
+
+```tsx
+<Chip
+  type="secondary"
+  size="small"
+  leadingIcon={<InfoIcon aria-label="" />}
+  accessibleLabel="Details"
+/>
+```
+
+## Token contract
+
+Chip owns a background and a shared text and icon content role for each type.
+Typography renders the label with the same resolved foreground as the icons.
+
+| Chip type   | Background token            | Content token            | Semantic background / content                        |
+| ----------- | --------------------------- | ------------------------ | ---------------------------------------------------- |
+| `neutral`   | `chip.neutral.background`   | `chip.neutral.content`   | `colors.surface.subtle` / `colors.content.primary`   |
+| `brand`     | `chip.brand.background`     | `chip.brand.content`     | `colors.brand.subtle` / `colors.content.brand`       |
+| `primary`   | `chip.primary.background`   | `chip.primary.content`   | `colors.surface.canvas` / `colors.content.primary`   |
+| `secondary` | `chip.secondary.background` | `chip.secondary.content` | `colors.surface.subtle` / `colors.content.secondary` |
+| `subtle`    | `chip.subtle.background`    | `chip.subtle.content`    | `colors.surface.default` / `colors.content.subtle`   |
+| `inverse`   | `chip.inverse.background`   | `chip.inverse.content`   | `colors.surface.inverse` / `colors.content.inverse`  |
+| `success`   | `chip.success.background`   | `chip.success.content`   | `colors.surface.success` / `colors.content.success`  |
+| `warning`   | `chip.warning.background`   | `chip.warning.content`   | `colors.surface.warning` / `colors.content.warning`  |
+| `error`     | `chip.error.background`     | `chip.error.content`     | `colors.surface.error` / `colors.content.error`      |
+
+The retained feedback pairs match Alert's corresponding status colors.
+The neutral pair keeps its subtle neutral surface and primary neutral content.
+The emitted-token text and icon contrast minimum is 5.09:1 in light
+(`subtle`) and 7.27:1 in dark (`subtle`).
+
+| Size    | Token role                   | Alias                       | Value  |
+| ------- | ---------------------------- | --------------------------- | ------ |
+| `small` | Minimum height               | `chip.small.height`         | 24px   |
+| `small` | Inline padding               | `chip.small.padding-inline` | 8px    |
+| `small` | Block padding                | `chip.small.padding-block`  | 4px    |
+| `small` | Border radius                | `chip.small.radius`         | 9999px |
+| `small` | Square icon width and height | `chip.small.icon.width`     | 16px   |
+| `small` | Icon-to-label gap            | `chip.small.icon-label.gap` | 4px    |
+| `large` | Minimum height               | `chip.large.height`         | 32px   |
+| `large` | Inline padding               | `chip.large.padding-inline` | 12px   |
+| `large` | Block padding                | `chip.large.padding-block`  | 4px    |
+| `large` | Border radius                | `chip.large.radius`         | 9999px |
+| `large` | Square icon width and height | `chip.large.icon.width`     | 20px   |
+| `large` | Icon-to-label gap            | `chip.large.icon-label.gap` | 8px    |
+
+Apply each `height` token as CSS `min-height`; apply each `icon.width` token to
+both icon axes. The Chip remains one line; long text, browser font settings,
+and zoom can grow it horizontally. No Chip type has a visible border or a
+border token. Text uses
+Typography, so Chip has no typography tokens. Static Chip has no focus or
+motion roles. The visually hidden icon-only text is an accessibility technique,
+not a visible design value.
+
+## Required examples
+
+- All nine types at both sizes, including the inverse surface/foreground pair.
+- Text-only, leading-icon, trailing-icon, and both-icon compositions.
+- Long labels at a constrained width, including a larger browser font size and
+  text-spacing override, showing one-line horizontal growth without wrapping,
+  clipping, or ellipsis. The constrained ancestor's overflow behavior is
+  explicit in the example.
+- Light and dark theme examples for all type surfaces and content colors.
+- Leading-icon-only Chip with a meaningful `accessibleLabel` and no trailing
+  icon; an empty Chip is unsupported.
+
+## Required checks
+
+- Verify all nine `type` values and both sizes select their approved styles
+  without changing native `span` semantics. Type-check `type` as `ContentColor`
+  and reject `inherit`, `info`, `information`, and unrestricted strings.
+  Omitting either required prop is a TypeScript error and no runtime default
+  applies.
+- Verify label and icons appear in the required order; supplied icons are
+  decorative in the accessibility tree and visible or visually hidden text is
+  exposed. An icon-only Chip requires `leadingIcon` and `accessibleLabel`,
+  excludes `trailingIcon`, and rejects an empty accessible label.
+- Verify an empty Chip and a trailing-icon-only Chip are unsupported, and
+  empty or whitespace-only visible strings are rejected.
+- Verify the static element has no interactive role, tab stop, keyboard
+  response, live-region announcement, or motion.
+- Verify the rendered label uses Typography `variant="content"`, `scale="ui"`,
+  `sm` for small and `lg` for large, with the same computed font size at narrow
+  and wide viewports; verify icon dimensions and the geometry relationships
+  established by the approved composition.
+- Verify the Chip content and icon-only hidden text use `white-space: nowrap`.
+  Long labels grow the Chip horizontally and remain complete on one line at
+  large text settings, text-spacing overrides, and with both icon slots; no
+  label or icon is clipped, ellipsized, or wrapped.
+- Verify contrast for each type's actual foreground and surface in both
+  themes, including the subtle brand and inverse pairs. Verify the surface
+  remains borderless and that text and icons remain visible in forced-colors
+  mode.
+- Run Storybook accessibility checks for every required story.
+- Assert the exact public prop surface with a TypeScript scratch case and
+  verify excluded `aria-*` and `data-*` attributes do not change runtime
+  semantics when passed around the types.
+
+## Acceptance criteria
+
+- The component renders the approved type and size combinations and all
+  approved icon-slot compositions.
+- Visible labels and icon-only hidden labels stay complete on one line. The
+  Chip grows horizontally for long labels without wrapping, clipping, or
+  ellipsis, including when text is enlarged or text spacing is overridden.
+- Its native semantics, accessibility exposure, and motion match this static
+  contract. Icon-only Chip exposes meaningful native text while its icon stays
+  decorative.
+- Every rendered case has the required Storybook, accessibility, browser
+  geometry, and relevant visual checks from the shared standard.
+- The public props, token roles, and approved Penpot composition agree.
+
+## Workflow status
+
+The user approved the shared `ContentColor` specification revision on
+2026-12-03 and the mappings for the added types on 2026-12-04.
+Penpot token synchronization passed on 2026-12-04 in `02 - Components`,
+with exact catalog parity and no unresolved tokens in either theme.
+The 90 Chip variants and `Chip / Color examples` review board were approved
+in Penpot on 2026-12-04. React implementation is authorized.
+
+### Prior specification and implementation evidence
+
+The specification was approved by the user on 2026-11-23. The approved
+decisions are static non-form behavior, required `type` and `size`, icon-only
+`accessibleLabel` text, Button's small/large Typography mapping, Alert's status
+color mapping, a subtle brand surface with brand content, and no visible
+border. Chip is listed after its dependencies in the component generation
+order. The component tokens and resolved Token contract were approved by the
+user on 2026-11-23. Penpot token synchronization completed on 2026-11-23 in
+`02 - Components` (`3be9e5e1-190f-8090-8008-8127e7be898f`): 24 Chip tokens
+were added, the managed non-motion sets matched source, and both theme
+reference checks passed. Existing motion tokens were left untouched under the
+user's prior motion exclusion. A proposed Chip composition was authored in the
+same Penpot file on page `Chip` (`c9eb81bc-8ad1-809f-8008-fd486c578eee`):
+the reusable variant set is `c9eb81bc-8ad1-809f-8008-fd55c90fea63`, and
+the content and wrapping review frame is
+`c9eb81bc-8ad1-809f-8008-fd590839af56`. Its 60 combinations cover six
+types, two sizes, and five content patterns. Penpot review found linked
+Typography and icons, approved token bindings, correct part order, spacing,
+alignment, wrapping, and containment in representative light and dark cases;
+large icon-only variants bind the 32px height directly because Penpot does not
+enforce a minimum height on top-level auto-sized boards. Browser font and text
+spacing overrides and visually hidden text remain implementation checks. The
+Penpot composition was approved by the user on 2026-11-23. React implementation
+completed on 2026-11-23. The implementation agent reported passing typecheck,
+build, ESLint, Stylelint, Prettier, package-export checks, focused unit tests
+(36/36), and Storybook tests (8/8). The full unit suite had one shared layout
+registry gap because Chip is not yet listed there. Visual regression is
+`SKIPPED_ENV` because `sh` and Docker are unavailable; no baselines were
+generated. A fix added Chip to the shared layout inventory and its named
+geometry contract; independent validation round 1 found that gap, and round 2
+passed on 2026-11-23 with zero blocking or advisory findings. The full unit
+suite now passes 1006/1006. Visual regression remains `SKIPPED_ENV`.
+
+On 2026-11-23 the user requested this revision so Chip content is single-line:
+visible labels and icon-only hidden labels use `white-space: nowrap`, and long
+labels grow horizontally without wrapping, clipping, or ellipsis. The user
+approved this revised specification on 2026-11-23. Penpot authoring completed
+the revision in the existing 60-variant set: all 48 text-bearing label
+instances have clipping removed while preserving linked Typography and token
+bindings, and the review frame now includes one-line long-label examples plus a
+fixed 230px ancestor whose overflow policy is separate from Chip. The updated
+composition passed variant, binding, geometry, containment, and light/dark
+audits with light restored. The revised Penpot composition was approved by the
+user on 2026-11-23. The React implementation was updated on 2026-11-23 to
+remove its width cap and wrapping behavior, add `white-space: nowrap`, and test
+horizontal growth with ancestor-owned overflow. Its focused, layout, full unit,
+Storybook, build, export, lint, Stylelint, and format gates pass; visual
+regression remains `SKIPPED_ENV` because `sh` and Docker are unavailable. A
+fresh independent validation round 3 passed on 2026-11-23 with zero blocking or
+advisory findings. The revised single-line implementation and Penpot composition
+agree; visual regression remains `SKIPPED_ENV`.

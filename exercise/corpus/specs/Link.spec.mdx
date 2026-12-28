@@ -1,0 +1,194 @@
+# Link
+
+> The component specification is approved for token authoring. The user-selected Option A resolves the reset-token contract; token definition is pending.
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Link`
+
+## Purpose and dependency direction
+
+Link presents a destination or a link-like press action. It stands alone. A later Breadcrumbs revision may compose Link, but Link must not import Breadcrumbs code, CSS, or tokens. This phase does not change Breadcrumbs.
+
+## Implementation foundation
+
+Compose React Aria Components 1.22.1 `Link`. React Aria owns link semantics, press interaction, hover, focus-visible, and disabled states. The wrapper owns the approved public boundary, shared Typography composition, and Link styles. Do not hand-build a link widget.
+
+The installed `react-aria-components/dist/private/Link.mjs` renders an `<a>` when `href` is truthy and `isDisabled` is false; otherwise it renders a `<span>`. The installed `react-aria/dist/private/link/useLink.mjs` gives an enabled span `role="link"` and `tabIndex=0`, and gives a disabled span `aria-disabled` without a regular Tab stop. It forwards `aria-current`. These are verified facts for the installed version; verify the rendered combinations during implementation. [React Aria Link](https://react-aria.adobe.com/Link) documents `render` for client-side routers and `onPress` for links without `href`. Its installed `LinkProps` declaration requires a custom renderer to forward computed DOM props and ref to one root element.
+
+## Anatomy and content
+
+- One React Aria `Link` root, styled by a CSS module in `src/components/Link/`.
+- One shared `Typography` with `variant="content"`, `size="md"`, `scale="ui"`, and `textColor="inherit"` wraps `children`. This matches the existing Breadcrumbs link text treatment. The Link root and visible Typography wrapper align to their block-end edge. Direct inline child elements, including SVG icons and a composed Breadcrumbs content row, align to the bottom of the Typography line box. Text can grow and wrap.
+- `children` is generic `ReactNode`: text, an icon with text, or an icon alone. Link has no icon prop, bundled glyph, fixed icon slot, or required icon asset. Consumers supply icon nodes and any spacing they need between nodes. Decorative icons must be hidden from the accessibility tree. Supplying `aria-label` declares icon-only content. Link inserts that name as visually hidden Typography text inside its root, rather than forwarding `aria-label` to React Aria, so the name remains available when the root is a span.
+
+The root must have a meaningful name. Null, empty, or whitespace-only primitive text is invalid. An arbitrary ReactNode tree cannot be reliably inspected for visible text at runtime, so the consumer must ensure that content without `aria-label` contains a meaningful visible name. Text-bearing content does not also supply `aria-label`; accessibility checks verify this contract. There is no public visual variant or size.
+
+## States and behavior
+
+The three uses are mutually exclusive:
+
+1. **Destination:** a non-empty `href`. An enabled root is an anchor and follows browser navigation unless `renderLink` delegates it to a router. `onPress` may observe activation; it must not suppress or replace the destination. `target` and `rel` apply only here; the consumer chooses an appropriate `rel` for the destination and target.
+2. **Press-only link:** no `href` or current-page marker; `onPress` is required. React Aria renders a focusable `span[role="link"]`. Enter and pointer press invoke `onPress`. Use this only for a link-like action without a URL; ordinary commands use Button. Native open-in-new-tab and copy-link behavior do not apply. `renderLink`, `target`, and `rel` are unavailable.
+3. **Current page:** `aria-current="page"`, without `href` or `onPress`. The wrapper passes `isDisabled` internally, yielding a non-focusable, non-actionable span with `aria-current="page"` and `aria-disabled`. Content remains readable. Link does not infer the current route.
+
+An explicitly disabled destination or press-only link passes `isDisabled` to React Aria: it cannot navigate, invoke the router adapter, or invoke `onPress`, and leaves the regular Tab order. Disabled takes precedence over hover, press, and focus-visible styling. Current-page content is non-interactive by construction. There is no selected, loading, read-only, invalid, controlled, uncontrolled, or form value state.
+
+Use React Aria `data-hovered`, `data-pressed`, `data-focus-visible`, and `data-disabled`. Match the existing Breadcrumbs link visual treatment: content/md/ui Typography, brand-colored navigable text, hover and pressed color changes, primary current-page content, secondary disabled content, no underline, and the shared focus ring. Link uses only its own CSS and Link-owned token roles, never Breadcrumbs classes or `--breadcrumbs-*` variables. The token phase resolves exact aliases and contrast.
+
+Reset native anchor text decoration to `none` using the generated `--link-text-decoration` variable for the Link-owned `link.text-decoration` string token. Cover this browser-default reset with a computed-style assertion that verifies the resolved value is `none`. No other browser-default reset, animation, or transition is specified. Long text wraps without clipping the content or focus ring. Inherited right-to-left direction does not reverse content order or change the destination.
+
+## Accessibility and keyboard
+
+- Enabled destination and press-only roots expose link semantics and meaningful names. Tab and Shift+Tab traverse them in document order; Enter activates them. Pointer press has the same navigation or callback outcome. There is no arrow-key or roving-focus model.
+- Disabled and current-page roots are readable, non-actionable, and absent from the regular Tab order. Current-page content exposes `aria-current="page"`, including icon-only content.
+- Decorative glyphs use `aria-hidden="true"` and contribute no duplicate name. `aria-label` is a non-empty localized name reserved for icon-only content; the wrapper renders it as visually hidden text inside the root. It does not pass the label as an attribute to React Aria.
+- The shared focus ring appears on the focusable root via `data-focus-visible`. Check it in light and dark themes and forced-colors mode. Evaluate text and essential icon contrast on `colors.surface.canvas` and `colors.surface.default`.
+- There is no motion, so `prefers-reduced-motion` changes nothing.
+
+## Public API
+
+Use a discriminated TypeScript union for destination, press-only, and current-page props. Reject invalid combinations, blank required strings, and absent or blank primitive children at runtime when callers bypass types. Do not attempt to parse arbitrary ReactNode trees to classify icons or visible text. `onPress`, `isDisabled`, `id`, `aria-label`, `target`, and `rel` retain their types from React Aria Components 1.22.1 `LinkProps`; `href` uses that upstream type and is required for the destination branch. `className` is narrowed to a string, and `renderLink` adapts the upstream render hook to an anchor-only router API. No other React Aria or native props are inherited implicitly.
+
+| Prop           | Type                                                                           | Default | Description                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `children`     | `ReactNode`                                                                    | none    | Required text, text with icons, or icon content inside shared Typography; empty content is invalid.                                                       |
+| `href`         | non-empty `string`                                                             | none    | Required for destination links; excluded from press-only and current-page links.                                                                          |
+| `aria-current` | `'page'`                                                                       | none    | Selects non-actionable current-page content; excludes `href`, `onPress`, `renderLink`, `target`, and `rel`.                                               |
+| `aria-label`   | non-empty `string`                                                             | none    | Required for icon-only content; also renders visually hidden name text. Not used with visible text.                                                       |
+| `renderLink`   | `(props: React.ComponentPropsWithRef<'a'> & { href: string }) => ReactElement` | none    | Destination-only router adapter. Receives computed anchor props, children, ref, handlers, and accessibility attributes; forwards them to one anchor root. |
+| `target`       | `string`                                                                       | none    | Destination-only browsing context, such as `'_blank'`.                                                                                                    |
+| `rel`          | `string`                                                                       | none    | Destination-only anchor relationship.                                                                                                                     |
+| `className`    | `string`                                                                       | none    | Adds a root class without replacing Link's state or focus styling.                                                                                        |
+
+Do not accept or forward `style`, `color`, `role`, `tabIndex`, arbitrary event handlers, other `aria-*` attributes, unspecified `data-*` attributes, or other React Aria props. The adapter is named `renderLink` to expose only the anchor case of React Aria's broader `render` API; a component type alone cannot adapt React Router's required `to` prop.
+
+## Required examples
+
+Native destination, external target, press-only action, disabled destination, and current page:
+
+```tsx
+<Link href="/projects">Projects</Link>
+<Link href="https://example.com/help" target="_blank" rel="noopener noreferrer">
+  Help
+</Link>
+<Link onPress={() => openHelpPanel()}>Help topics</Link>
+<Link href="/account" isDisabled>Account</Link>
+<Link aria-current="page">Projects</Link>
+```
+
+Next.js uses `next/link` and forwards every computed anchor prop:
+
+```tsx
+import NextLink from 'next/link'
+
+function AboutLink() {
+  return (
+    <Link href="/about" renderLink={(props) => <NextLink {...props} />}>
+      About
+    </Link>
+  )
+}
+```
+
+React Router `Link` requires `to`, so map the computed `href` while forwarding the remaining props and ref ([React Router Link API](https://reactrouter.com/api/components/Link)):
+
+```tsx
+import { Link as RouterLink } from 'react-router'
+
+function AboutLink() {
+  return (
+    <Link
+      href="/about"
+      renderLink={({ href, ...props }) => <RouterLink {...props} to={href} />}
+    >
+      About
+    </Link>
+  )
+}
+```
+
+These per-link adapters need no library dependency on either router or required global router provider. Icon and icon-only content:
+
+```tsx
+<Link href="/" aria-label="Home">
+  <HomeIcon aria-hidden="true" />
+</Link>
+<Link href="/reports">
+  <ReportIcon aria-hidden="true" /> Reports
+</Link>
+```
+
+Also show long wrapping text, inherited `dir="rtl"`, a disabled icon-only link, and icon-only current-page content. No icon asset is added by Link.
+
+## Token contract
+
+Link CSS belongs in `src/components/Link/`. Link-owned DTCG aliases belong in a `link` group of the authoritative `tokens/components.json` under the Component Authoring Standard and component-token skill. Do not create a separate DTCG JSON file under `src/components/Link/` or reference Breadcrumbs tokens. The user approved this central token location with Link ownership.
+
+Resolved roles:
+
+| Visual role                   | Token path                | Alias or value             |
+| ----------------------------- | ------------------------- | -------------------------- |
+| Link content color            | `link.content.default`    | `colors.brand.default`     |
+| Link content color            | `link.content.hover`      | `colors.brand.hover`       |
+| Link content color            | `link.content.pressed`    | `colors.brand.hover`       |
+| Current-page content color    | `link.content.current`    | `colors.content.primary`   |
+| Disabled content color        | `link.content.disabled`   | `colors.content.secondary` |
+| Icon-only minimum target size | `link.icon-only.min-size` | `dimensions.lg` (24 px)    |
+| Anchor text-decoration reset  | `link.text-decoration`    | DTCG string `none`         |
+
+The default, hover, and pressed roles apply to destination and press-only
+links. Generic icon dimensions remain consumer-owned; Link does not resize
+arbitrary icon nodes. Icons inherit `currentColor`. There are no Link
+typography, motion, or focus tokens. Use shared `colors.focus.ring`,
+`focus.ring.width`, and `focus.ring.offset`. The minimum target size applies
+only when content is declared icon-only by `aria-label`; it can grow with
+content.
+
+Contrast was checked for every content role against `colors.surface.canvas`
+and `colors.surface.default` in both themes. The lowest measured ratio is
+5.58:1 (light `colors.brand.default` on canvas); all are at least 4.5:1 for
+normal text. The default, hover, pressed, current, and disabled role groups
+all pass on both approved surfaces in light and dark themes. Essential icon
+content inherits the same color and pairing.
+
+The `link.text-decoration` role is a Link-owned DTCG string token with value
+`none`; consume its generated `--link-text-decoration` variable for the
+anchor reset. Penpot cannot represent DTCG `string` tokens, so
+`link.text-decoration` must be listed as an explicit exclusion during token
+synchronization. Link uses its own component aliases without referencing
+Breadcrumbs tokens.
+
+## Required behavior, visual, and accessibility checks
+
+- Destination: anchor, `href`, name, Tab/Shift+Tab, Enter, pointer, browser navigation, target/rel, `onPress` observation, hover, pressed, focus-visible ring.
+- Press-only: focusable `span[role="link"]`; Enter and pointer invoke `onPress` once; no destination or new-tab behavior. Disabled press-only leaves Tab order and does not invoke its callback.
+- Current page: span, `aria-current="page"`, disabled exposure, no Tab stop or activation, with visible-text and icon-only names.
+- Disabled destination: non-anchor, disabled exposure, no Tab stop, callback, router call, or navigation.
+- Next.js and React Router adapters: forwarding of computed `href` or mapped `to`, children, ref, handlers, target/rel, and accessibility attributes; adapters are called only for enabled destinations.
+- Text-only, icon-plus-text, icon-only, and decorative glyph naming. Reject absent or blank primitive content, blank `href`, blank `aria-label`, invalid combinations, and unsupported forwarded props. Check complex ReactNode content for an accessible name with accessibility tests rather than trying to classify its nodes at runtime.
+- Typography content/md/ui, matching visual treatment, and a computed-style assertion that the generated `--link-text-decoration` variable resolves to `none`; wrapping, RTL order, light/dark and forced-colors contrast and focus; and no motion under reduced motion.
+- Storybook states and examples above with accessibility checks, plus keyboard coverage for both interactive paths.
+
+## Acceptance criteria
+
+- The three uses, public API, accessible names, and router examples work without extra React Aria props leaking.
+- Link uses React Aria `Link`, shared Typography, Link-owned CSS and token roles, and the shared focus treatment.
+- Required behavior, accessibility, visual, lint, format, and applicable repository checks pass. Breadcrumbs remains unchanged.
+
+## Workflow status
+
+- Component specification: **approved by the user; Option A decision recorded for the reset token**.
+- Token definition: **complete; includes the `link.text-decoration` DTCG string token**.
+- Penpot token synchronization: **passed; exact representable-set parity and light/dark resolution verified; `link.text-decoration` explicitly excluded as a string token**.
+- Penpot component composition: **authored on `02 - Components` / `Link`; 33 unique variants and token bindings rechecked after token resync; user-approved**.
+- Penpot representation notes: shared Typography asset has no `inherit` color variant, so Link text uses its linked color variant with the Link color token applied; the shared focus offset is represented by verified 2 px geometry because Penpot cannot bind the derived position directly to the offset token.
+- React implementation: **fix round 1 complete; all implementation gates pass, including `--link-text-decoration` consumption**.
+- Independent validation round 1: **FAIL; all five implementation findings fixed after resolving V-006 with Option A**.
+- Independent validation round 2: **PASS; 0 blocking and 0 advisory findings**.
+- Icon/text alignment refinement (2026-11-17): **the Link root, visible
+  Typography wrapper, and its direct inline child elements share the same
+  block-end edge**. Verified in the rendered Content Examples story in
+  Chromium; typecheck, ESLint, Stylelint, and Prettier passed. Component tests
+  were not run for this refinement.

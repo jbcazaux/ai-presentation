@@ -1,0 +1,585 @@
+# Disclosure
+
+## Component classification
+
+- Participates in HTML forms: **no**. Disclosure is a collapsible content
+  section; it collects no value, submits nothing, and renders no form control.
+  Callers may place a form inside the panel; that form owns its own semantics.
+- Storybook title: `Components/Disclosure`. One family story and documentation
+  file cover the root and its two compound parts; each part lives in its own
+  file under `src/components/Disclosure/`.
+
+## Purpose
+
+Disclosure is a collapsible section of content. A header trigger reveals and
+hides a panel of content below it. Use it for progressive disclosure: to hide
+optional or secondary content until the user asks for it, keeping the page
+focused on the primary task.
+
+Use a Disclosure for a single collapsible region. Stack multiple Disclosures to
+build an accordion, optionally separated with the design-system `Separator`.
+For a bordered container around the whole section, compose the design-system
+`Card`. Do not hide content that is essential to completing the current task.
+
+## Anatomy
+
+- **Disclosure** (root): React Aria Components `Disclosure`, a block `div` host
+  that owns the expanded and disabled state and wires the trigger and panel
+  relationship. It renders no chrome of its own.
+- **Disclosure.Header**: React Aria Components `Heading`, a heading element
+  (`h3` by default) that renders the trigger inside itself.
+  - **Trigger Button**: the design-system `Button` rendered by the Header with
+    `slot="trigger"` and `variant="ghost"`, and a trailing decorative chevron.
+    React Aria's `ButtonContext` supplies the trigger's `aria-expanded` and
+    `aria-controls` and the toggle handlers. The Header's children are the
+    Button's visible label.
+- **Disclosure.Panel**: React Aria Components `DisclosurePanel`, a block `div`
+  host with `role="group"` by default that contains the panel content.
+
+The header and panel are siblings inside the root. Consumers do not compose the
+trigger Button themselves: `Disclosure.Header` renders it, so the ghost variant
+and the `slot="trigger"` wiring cannot be omitted.
+
+## Implementation foundation
+
+Compose React Aria Components `Disclosure`, `Heading`, and `DisclosurePanel`
+from `react-aria-components@1.22.1`. The trigger is the design-system `Button`
+with `slot="trigger"` and `variant="ghost"`, rendered by `Disclosure.Header`.
+React Aria owns the expanded state, the trigger button's
+`aria-expanded`/`aria-controls` wiring, the panel's role/`aria-labelledby`/hidden
+semantics, keyboard activation, and the `--disclosure-panel-width`/
+`--disclosure-panel-height` animation variables. Do not recreate any of this by
+hand.
+
+The wrappers forward their props to the primitives unchanged except for the
+excluded `style` and `render` props. Because the design-system Button always
+applies its own `isDisabled` (default `false`), which overrides the `isDisabled`
+React Aria supplies through the trigger slot, `Disclosure.Header` must obtain
+the root's disabled state and pass it to the internal Button (see
+[Verified primitive evidence](#verified-primitive-evidence)).
+
+### Verified primitive evidence
+
+The following claims were checked against the installed declarations and
+runtime source, and rendered in Chromium, on 2026-12-08:
+
+- `react-aria-components/dist/private/Disclosure.mjs`: `Disclosure` renders a
+  `div` host with `data-expanded`, `data-disabled`, and
+  `data-focus-visible-within`. It provides `ButtonContext` slots `{}` (default)
+  and `trigger` (the button props), plus internal panel context and
+  `DisclosureStateContext`.
+- `react-aria-components/dist/private/Heading.mjs` and
+  `dist/types/src/Heading.d.ts`: `Heading` renders `h${level}` with `level`
+  defaulting to `3`; `className` is a string; the remaining HTML attributes are
+  spread onto the heading host.
+- `react-aria/dist/private/disclosure/useDisclosure.mjs`: the trigger slot
+  receives `id` (trigger id), `aria-expanded`, `aria-controls` (panel id),
+  `isDisabled`, and toggle handlers that fire on pointer press (`onPress`) and
+  keyboard press start (`onPressStart`). The panel receives `id` (panel id),
+  `role` (`group` by default), `aria-labelledby` (trigger id), `aria-hidden`
+  while collapsed, and `hidden="until-found"` while collapsed. The animation
+  mechanism sets `--disclosure-panel-width`/`--disclosure-panel-height` to
+  pixel values, `auto`, or `0px` and waits on `panel.getAnimations()` before
+  reapplying `hidden`. It also listens to `beforematch` and expands a collapsed
+  disclosure when browser find-in-page targets content inside it.
+- `react-aria/dist/private/utils/filterDOMProps.mjs`: the `labelable`
+  allow-list is exactly `aria-label`, `aria-labelledby`, `aria-describedby`,
+  `aria-details`. The root `Disclosure` filters with `{ global: true }` only,
+  the panel with `{ global: true, labelable: true }`, and `Heading` spreads its
+  remaining props directly with no filter — hence the per-part `aria-*`, `role`,
+  and `id` differences documented in Public API.
+- Rendered in Chromium: a design-system Button with `slot="trigger"` and
+  `variant="ghost"` inside `Heading` receives `id`, `aria-expanded="false"`,
+  `aria-controls` (the panel id), and `slot="trigger"`. The panel renders
+  `role="group"`, the generated id, `aria-labelledby` (the trigger id),
+  `aria-hidden="true"`, and `hidden="until-found"` while collapsed. A pointer
+  click and Enter both toggle: the button's `aria-expanded` becomes `true`, the
+  root gains `data-expanded`, the panel's `hidden` is removed and its
+  `aria-hidden` becomes `false`, and `--disclosure-panel-height` becomes
+  `auto`. Keyboard focus shows
+  `data-focus-visible` on the button and `data-focus-visible-within` on the
+  root.
+- **Panel `id` and `aria-labelledby` forwarding, verified by rendering**: a
+  consumer `id` on `Disclosure.Panel` is rendered as the panel's DOM `id` and
+  as the trigger's `aria-controls` target; React Aria generates an id only when
+  the consumer omits one. A consumer `aria-labelledby` on the panel is replaced
+  by React Aria's trigger id, while `aria-label`, `aria-describedby`, and
+  `aria-details` reach the DOM, and `aria-hidden`/`aria-expanded` are dropped.
+- **Root and panel `data-*`/global forwarding, verified by rendering**: the root
+  forwards `data-*`, `dir`, and `lang`; the panel forwards `data-*`. This
+  matches `filterDOMProps`'s `global` set (`dir`, `lang`, `hidden`, `inert`,
+  `translate`, `suppressHydrationWarning`, the global events, and `data-*`).
+- **Disabled-state override, verified by rendering**: with
+  `<Disclosure isDisabled>`, a design-system Button in the trigger slot renders
+  **enabled** — no `disabled` attribute, `tabindex="0"`, still toggling — even
+  though the root has `data-disabled`. React Aria's slot supplies
+  `isDisabled: true`, but the design-system Button always passes its own
+  `isDisabled` (default `false`) to the React Aria Button, and React Aria's
+  `mergeProps(contextProps, props)` lets the consumer value win. `Disclosure`
+  therefore shares its disabled state with `Disclosure.Header` through a
+  module-internal context (not part of the public API), and the Header forwards
+  it to the internal Button's `isDisabled`. A disabled Disclosure renders a
+  disabled trigger Button: `disabled` attribute, `data-disabled`, the shared
+  `subtle` content color, removed from the tab order, and no toggling.
+
+## Visual intent
+
+- The header is a full-width trigger row: the ghost Button spans the full inline
+  size of the Disclosure, the label sits at the inline-start, and the chevron
+  sits at the inline-end, vertically centered. The whole row is the click
+  target. The Button contributes its own ghost surface, hover and pressed
+  overlays, and focus ring; the Disclosure adds no header chrome.
+- The panel sits directly below the header in normal flow. It has no surface,
+  border, or radius. Its content is inset by a Disclosure padding token so it
+  aligns with the header label and has vertical breathing room.
+- The chevron is the state indicator: it points in the inline-end direction
+  (right in left-to-right layout) when collapsed and rotates 90° to point down
+  when expanded. It rotates in step with the panel opening and closing. The
+  chevron is not mirrored in right-to-left layout: it indicates vertical
+  expansion, not horizontal navigation.
+- Opening expands the panel's height in place, pushing following content down;
+  closing collapses it. Content is clipped while the height animates. There is
+  no opacity or overlay: the panel is always in document flow.
+- Required icon: the repository's existing outlined `ChevronRightIcon`
+  (`src/components/icons`). It is rendered as the Button's trailing icon, so it
+  adopts the Button's icon size and the ghost Button's inherited content color;
+  no new icon or icon-size token is needed. The icon is decorative: the Header
+  passes it `aria-label=""` (satisfying the icon's required `aria-label` type)
+  and it sits inside the Button's `aria-hidden` trailing icon slot, so it does
+  not contribute to the trigger's accessible name. This matches the Breadcrumbs
+  separator icon.
+
+## Variants, sizes, and states
+
+Variants: none. Disclosure defines no visual variant of its own. The trigger is
+always the ghost Button; the ghost treatment is enforced by the Header, not
+chosen by the consumer.
+
+Sizes: none. Disclosure has no size scale. The trigger Button uses its default
+`medium` size and the panel grows with its content. The trigger's size is not
+exposed to consumers.
+
+States:
+
+- **collapsed** (default) / **expanded**, reflected on the root as
+  `data-expanded` and on the trigger as `aria-expanded`.
+- **disabled** (`isDisabled`), reflected on the root as `data-disabled` and on
+  the trigger as a disabled Button. It prevents toggling and keeps the current
+  expanded or collapsed state.
+- **focus-visible-within**, reflected on the root and the panel as
+  `data-focus-visible-within` when keyboard focus is inside the disclosure.
+
+The trigger Button owns its own default, hovered, pressed, focus-visible, and
+disabled states through the design-system Button contract.
+
+## Behavior
+
+- The trigger Button toggles the panel with a pointer click and with Enter or
+  Space while focused. It does not toggle while disabled.
+- Expanded state is controlled with `isExpanded` and `onExpandedChange`, or
+  uncontrolled with `defaultExpanded`. The default is collapsed. `isExpanded`
+  wins over `defaultExpanded`; do not switch ownership while mounted.
+- `isDisabled` disables the trigger and prevents toggling; it does not change
+  the current expanded or collapsed state. The Header forwards this state to
+  the internal Button (see Implementation foundation).
+- While collapsed, the panel is hidden (`hidden="until-found"` and
+  `aria-hidden`), so its content is removed from the tab order and the
+  accessibility tree. While expanded, the panel is visible and its content is
+  exposed and reachable.
+- React Aria's find-in-page support (`beforematch` with
+  `hidden="until-found"`) expands a collapsed disclosure when the browser's
+  find-in-page targets content inside it. Do not interfere with this.
+- The panel's block size is driven by React Aria's `--disclosure-panel-height`
+  custom property: `scrollHeight` in pixels while animating, `auto` when
+  expanded and settled, and `0px` when collapsed. Under
+  `prefers-reduced-motion: no-preference`, the panel transitions its height
+  while expanding and collapsing, and the chevron rotates. Under
+  `prefers-reduced-motion: reduce`, no transition applies and the panel opens
+  and closes at once. The panel does not animate width: the borderless panel
+  fills the root's inline size.
+- While the panel is not at its settled height (during the transition), its
+  content is clipped with `overflow: clip`. The panel padding provides at least
+  `focus.ring.width + focus.ring.offset` of clearance so a focusable
+  descendant's focus ring is never clipped. No other ancestor clips.
+- The root, header, and panel are block-level and stack in DOM order; the panel
+  spans the full inline size of the root. Long panel content wraps and grows
+  the panel rather than clipping or truncating.
+- `Disclosure.Header` resets the heading element's browser default margin to
+  `dimensions.none` (see Token contract). The root and panel `div` hosts have
+  no browser margin, border, or padding to reset.
+- The component owns no application state beyond the expanded state. React Aria
+  Components owns toggle, focus, and interaction behavior; do not recreate it
+  with handwritten handlers.
+
+## Accessibility
+
+- The trigger is a native `<button>` (the design-system Button) carrying
+  `aria-expanded` and `aria-controls` that point at the panel. Its accessible
+  name is the Header's visible children; `Disclosure.Header` does not expose a
+  separate name for the trigger.
+- The header is a heading element (`h3` by default; the `level` prop changes
+  it), so the trigger is presented inside a heading structure. Choose the level
+  that matches the document outline.
+- The panel is a `div` with `role="group"` by default, or `role="region"` when
+  the consumer sets it. It is named by the trigger through React Aria's
+  automatic `aria-labelledby`; a `region` panel with a name can be reached
+  through region/landmark navigation.
+- When collapsed, the panel carries `aria-hidden` and `hidden`, so its content
+  is not exposed to assistive technology and is not reachable by keyboard.
+- Keyboard: Enter and Space activate the trigger. There is no arrow-key
+  navigation, roving focus, or typeahead; do not add them.
+- Focus: the trigger Button is the tab stop. When expanded, focusable content
+  inside the panel is reachable in DOM order. Toggling does not move focus
+  automatically.
+- Keyboard focus must be clearly visible on the trigger through the shared
+  focus ring (the design-system Button already applies it). The Disclosure adds
+  no focus-ring tokens of its own, and the panel's overflow clipping must not
+  cut off a descendant focus ring.
+- Motion: under `prefers-reduced-motion: reduce`, expanding and collapsing are
+  immediate. The component never conveys state by motion alone; `aria-expanded`
+  carries the state.
+- Disabled and expanded state must be exposed through React Aria's attributes
+  and must not be conveyed by color alone. The chevron's rotation is a second,
+  non-color cue for the expanded state.
+- Preserve boundaries, focus, and content visibility in forced-colors mode; the
+  trigger follows the Button's forced-colors contract.
+
+## Content guidance
+
+- Give the trigger a concise label that describes the hidden content, such as
+  "Shipping details" rather than "Click here". The label is the Header's
+  children and must be nonempty. An empty or absent label yields a trigger
+  Button with no accessible name — an accessibility failure — and is the
+  consumer's responsibility: the design-system Button's accessible-name
+  contract and the required Storybook accessibility checks are the backstop.
+- Use Disclosure for optional or secondary content; do not hide content the
+  user needs to complete the current task or form.
+- The trigger label must be inline phrasing content (text or inline markup);
+  do not place links, buttons, or other interactive elements inside it.
+- Panel content may contain text, links, buttons, and forms. Render visible
+  panel text with the shared Typography component; the trigger label is
+  rendered by the design-system Button (Typography `scale="ui"`). Disclosure
+  defines no text strings or typography of its own.
+
+## Public API
+
+The compound exports are `Disclosure.Header` and `Disclosure.Panel`. Importing
+the root `Disclosure` supplies these names.
+
+### Disclosure
+
+`DisclosureProps` derives from React Aria Components 1.22.1's `DisclosureProps`
+in `react-aria-components` with `Omit<DisclosureProps, 'style' | 'render' |
+'children'>`, replacing `children` with the Header and Panel composition and
+retaining the `React.RefAttributes<HTMLDivElement>` ref. The exclusions are
+inline `style`, the `render` host override, and the render-function children
+form. Everything else keeps its upstream type: `isExpanded`,
+`defaultExpanded`, `onExpandedChange`, `isDisabled`, `id`, `slot`, `className`
+(a string or a state function of `DisclosureRenderProps`), and the global DOM
+attributes and events. The wrapper declares a typed ref and forwards consumer
+`data-*`; every other prop is inherited unchanged.
+
+Two inherited props behave unlike an ordinary DOM attribute:
+
+- `id` is a `Key` used as the DisclosureGroup key (`expandedKeys.has(id)`); it
+  is **not rendered onto the root `div`**. React Aria drops it at runtime and
+  generates an internal id when none is supplied, so a consumer `id` produces
+  no DOM id on the root.
+- The root forwards **no `aria-*` attributes and no `role`**.
+  `DisclosureProps` has no `role` member (the root rejects `role` at the type
+  level), and the runtime forwards only `filterDOMProps(otherProps, { global:
+true })` — global attributes and events plus `data-*` — so a consumer
+  `aria-label` or `aria-hidden` is silently dropped.
+
+| Prop       | Type                                       | Default | Description                                                   |
+| ---------- | ------------------------------------------ | ------- | ------------------------------------------------------------- |
+| `children` | `ReactNode`                                | none    | `Disclosure.Header` followed by `Disclosure.Panel`, in order. |
+| `ref`      | `React.Ref<HTMLDivElement>`                | none    | References the rendered root `div`.                           |
+| `data-*`   | `string \| number \| boolean \| undefined` | none    | Consumer data attributes on the root host.                    |
+
+### Disclosure.Header
+
+`DisclosureHeaderProps` derives from React Aria Components 1.22.1's
+`HeadingProps` in `react-aria-components` with
+`Omit<HeadingProps, 'style' | 'render' | 'children'>`. It renders `h${level}`
+and renders the trigger Button inside it. It inherits `className` (a string)
+and the heading element's HTML attributes; because `HeadingProps extends
+HTMLAttributes<HTMLElement>` and the Heading primitive spreads its remaining
+props straight onto the element (no `filterDOMProps`), the header forwards
+`id`, any `role` (every `AriaRole`), **all `aria-*` attributes**, `data-*`, and
+DOM events directly to the heading host. The wrapper narrows `level` to
+`1 | 2 | 3 | 4 | 5 | 6` (upstream `number` accepts invalid values), declares a
+typed ref, and adds `data-*`.
+
+`children` is redefined: it is the trigger Button's visible label and its
+accessible name. The Button's `size` and icon props, and an `aria-label` for
+the trigger, are **not** exposed: the Header always renders the ghost,
+default-size Button with the trailing chevron.
+
+| Prop        | Type                                       | Default | Description                                                             |
+| ----------- | ------------------------------------------ | ------- | ----------------------------------------------------------------------- |
+| `children`  | `ReactNode`                                | none    | Required nonempty visible label; becomes the trigger's accessible name. |
+| `level`     | `1 \| 2 \| 3 \| 4 \| 5 \| 6`               | `3`     | Heading level of the rendered `h1`–`h6` element.                        |
+| `className` | `string`                                   | none    | Adds a class to the heading host, merged with the structural class.     |
+| `ref`       | `React.Ref<HTMLHeadingElement>`            | none    | References the rendered heading element.                                |
+| `data-*`    | `string \| number \| boolean \| undefined` | none    | Consumer data attributes on the heading host.                           |
+
+### Disclosure.Panel
+
+`DisclosurePanelProps` derives from React Aria Components 1.22.1's
+`DisclosurePanelProps` in `react-aria-components` with
+`Omit<DisclosurePanelProps, 'style' | 'render'>`. It inherits `role` (only
+`'group'`, the default, or `'region'`), required `children`, `className` (a
+string or a state function of `DisclosurePanelRenderProps`), and the global DOM
+attributes and events; it renders a `div`. The wrapper declares a typed ref and
+forwards consumer `data-*`; every other prop is inherited unchanged.
+
+Three inherited props behave unlike an ordinary DOM attribute:
+
+- `role` is constrained to `'group' | 'region'` (default `'group'`); no other
+  role is accepted.
+- The panel forwards the labelable `aria-*` attributes `aria-label`,
+  `aria-describedby`, and `aria-details` unchanged, via
+  `filterDOMProps(props, { global: true, labelable: true })`. A consumer
+  `aria-labelledby` is **overridden**: React Aria always applies its own
+  `aria-labelledby` (the trigger id) from `useDisclosure`, which wins in
+  `mergeProps`. Any other `aria-*` (such as `aria-hidden` or `aria-expanded`)
+  is silently dropped. React Aria's own `aria-hidden` (while collapsed) is also
+  applied even when the consumer does not pass it. Because the panel always has
+  `aria-labelledby` pointing at the trigger, a consumer `aria-label` reaches
+  the DOM but does not change the panel's accessible name (`aria-labelledby`
+  wins in the accessible-name computation).
+- The consumer `id` is **forwarded**, not overridden: it becomes the panel's
+  DOM `id` and the trigger's `aria-controls` target (`mergeIds` keeps the
+  consumer id). React Aria generates a panel id only when the consumer omits
+  one. A consumer `id` passed past the types still lands on the panel host.
+
+| Prop     | Type                                       | Default | Description                                 |
+| -------- | ------------------------------------------ | ------- | ------------------------------------------- |
+| `ref`    | `React.Ref<HTMLDivElement>`                | none    | References the rendered panel `div`.        |
+| `data-*` | `string \| number \| boolean \| undefined` | none    | Consumer data attributes on the panel host. |
+
+At runtime the wrappers do not forward `style` or `render`, so values passed
+past the types cannot restyle or replace the host elements. `className` keeps
+its upstream type and is merged with the required structural styles.
+
+## Proposed API examples
+
+```tsx
+import { Disclosure, Typography } from '@jbcazaux/robe-ui'
+
+function DetailsDisclosure() {
+  return (
+    <Disclosure>
+      <Disclosure.Header>More details</Disclosure.Header>
+      <Disclosure.Panel>
+        <Typography elementType="p">
+          Detailed content appears here when the section is expanded.
+        </Typography>
+      </Disclosure.Panel>
+    </Disclosure>
+  )
+}
+```
+
+Controlled state, a heading level, and a region panel:
+
+```tsx
+function ControlledDisclosure() {
+  const [isExpanded, setExpanded] = useState(false)
+
+  return (
+    <Disclosure isExpanded={isExpanded} onExpandedChange={setExpanded}>
+      <Disclosure.Header level={2}>Shipping details</Disclosure.Header>
+      <Disclosure.Panel role="region">
+        <Typography elementType="p">
+          Address, delivery options, and tracking.
+        </Typography>
+      </Disclosure.Panel>
+    </Disclosure>
+  )
+}
+```
+
+A disabled disclosure, and a stacked accordion of two disclosures separated by
+a Separator:
+
+```tsx
+<Disclosure isDisabled>
+  <Disclosure.Header>Unavailable until checkout</Disclosure.Header>
+  <Disclosure.Panel>
+    <Typography elementType="p">Content hidden until later.</Typography>
+  </Disclosure.Panel>
+</Disclosure>
+
+<Disclosure>
+  <Disclosure.Header level={3}>Shipping</Disclosure.Header>
+  <Disclosure.Panel>…</Disclosure.Panel>
+</Disclosure>
+<Separator />
+<Disclosure>
+  <Disclosure.Header level={3}>Returns</Disclosure.Header>
+  <Disclosure.Panel>…</Disclosure.Panel>
+</Disclosure>
+```
+
+## Token contract
+
+Disclosure tokens live under `disclosure` in `tokens/components.json`:
+
+- `disclosure.panel.padding-inline` and `disclosure.panel.padding-block`
+  describe the panel content inset. They align the panel content under the
+  header label (inline) and give it vertical breathing room (block). Both must
+  resolve to at least `focus.ring.width + focus.ring.offset` so descendant
+  focus rings are never clipped by the panel's overflow clipping.
+
+Disclosure consumes one shared dimension role, `dimensions.none`, as the reset
+margin of the heading host in `Disclosure.Header`. It is not a component token.
+
+Motion uses the existing semantic roles directly: the panel height transition
+reuses `motion.enter` (expanding) and `motion.exit` (collapsing), and the
+chevron rotation reuses `motion.control`. No component motion tokens are
+defined. Under `prefers-reduced-motion: reduce`, only the transition is
+removed: the panel opens and closes at once, but the chevron still points down
+(`rotate: 90deg`) instantly when expanded, because its rotation is a state
+indicator, not motion decoration. No reduced-motion token is needed.
+
+Disclosure needs no surface, border, radius, content-color, or focus-ring
+tokens: it is borderless, the trigger Button supplies its own surface and focus
+treatment, and the shared focus ring is drawn by the Button. Typography alone
+defines typography roles; Disclosure renders no text of its own (the trigger
+label is the Button's Typography, and panel text is the consumer's) and defines
+no typography tokens.
+
+## Required examples
+
+- A default collapsed Disclosure with a trigger label and panel content.
+- An expanded-by-default Disclosure (`defaultExpanded`).
+- A controlled Disclosure (`isExpanded` + `onExpandedChange`) with a visible
+  open/close control elsewhere on the page.
+- A disabled Disclosure in the collapsed and expanded states.
+- A Disclosure with a non-default heading `level`.
+- A Disclosure.Panel with `role="region"`.
+- Long panel content that wraps and grows the panel.
+- Two stacked Disclosures separated by a Separator, and one placed inside a
+  Card, to demonstrate the borderless reuse of the design system's container
+  components.
+
+## Required tests
+
+- Storybook accessibility checks cover every story.
+- Pointer click, Enter, and Space toggle the disclosure when the trigger is
+  focused; no other key toggles it.
+- Controlled and uncontrolled expanded state work; `onExpandedChange` receives
+  the next boolean; a controlled disclosure does not change until the caller
+  updates `isExpanded`.
+- Disabled state prevents toggling and keeps the current state. A
+  `<Disclosure isDisabled>` renders the trigger Button with the `disabled`
+  attribute, `data-disabled`, the `subtle` content color, no `tabindex`, and no
+  toggling — this test must fail if the Header does not forward the disabled
+  state to the Button.
+- The trigger Button renders `<button>` with `aria-expanded` and `aria-controls`
+  matching the panel's `id`, in both states, and its accessible name equals the
+  Header's children.
+- The panel has `role="group"` by default and `role="region"` when set, and its
+  `aria-labelledby` points at the trigger.
+- A collapsed panel is hidden (`hidden` and `aria-hidden`) and its content is
+  not reachable by Tab and not in the accessibility tree; an expanded panel
+  exposes its content.
+- `Disclosure.Header` renders `h3` by default and respects `level`; the chevron
+  is inside the Button's trailing icon slot, hidden from the accessibility
+  tree, and does not change the trigger's accessible name.
+- The heading host has a computed margin of 0 on every side
+  (`dimensions.none`).
+- The chevron points in the inline-end direction when collapsed and is rotated
+  90° when expanded; the panel height is driven by `--disclosure-panel-height`.
+- Under `prefers-reduced-motion: no-preference`, the panel's height transition
+  uses the `motion.enter`/`motion.exit` roles and the chevron rotation uses
+  `motion.control`; under `reduce`, there is no transition and the panel opens
+  and closes at once, and the chevron still points down (`rotate: 90deg`) when
+  expanded — this test must fail if the reduced-motion rule also removes the
+  rotation.
+- Keyboard focus on the trigger shows the shared focus ring (`expectFocusRing`)
+  and does not change the trigger's size.
+- The panel padding is at least `focus.ring.width + focus.ring.offset`, and a
+  focused descendant's ring is not clipped by the panel's `overflow: clip`.
+- `style` and `render` are rejected by the types on all three parts, while
+  inherited `className`, `id`, `slot` (root), `data-*`, DOM events, and `level`
+  (header) are accepted. `level` rejects values outside `1`–`6`. `role` is
+  accepted on `Disclosure.Header` (any `AriaRole`) and on `Disclosure.Panel`
+  (only `'group' | 'region'`); it is not a member of `DisclosureProps`, and the
+  root rejects it at the type level. At runtime, `style` and `render` passed
+  past the types do not restyle or replace the hosts.
+- `aria-*` forwarding is per part and matches React Aria's runtime allow-list:
+  the root forwards no `aria-*`; the panel forwards `aria-label`,
+  `aria-describedby`, and `aria-details`, overrides a consumer `aria-labelledby`
+  with the trigger id, and drops every other `aria-*` (including `aria-hidden`
+  and `aria-expanded`); the header forwards every `aria-*` via `HTMLAttributes`.
+  A runtime test passes a consumer `aria-label` and `aria-hidden` past the types
+  and observes both are dropped on the root, `aria-hidden` and `aria-expanded`
+  are dropped on the panel while `aria-describedby` is kept, a consumer
+  `aria-labelledby` on the panel is replaced by the trigger id, and the header
+  keeps them.
+- The root's `id` is not rendered to the DOM (it is a DisclosureGroup key). A
+  consumer `id` on the panel is rendered as the panel's DOM `id` and becomes the
+  trigger's `aria-controls` target; React Aria generates a panel id only when
+  none is supplied. The trigger/panel relationship test asserts `aria-controls`
+  equals the panel's `id` (the consumer's when provided) and the panel's
+  `aria-labelledby` points at the trigger id.
+- Browser geometry assertions verify the header is above the panel, the header
+  row spans the root's inline size with the label at the inline-start and the
+  chevron at the inline-end, the panel spans the root's inline size, content is
+  inset by the panel padding, and long content grows the panel instead of
+  clipping it, in both left-to-right and right-to-left directions. Reuse
+  `src/test/layout-geometry.ts`.
+
+### Visual tests
+
+`Disclosure.test.visual.tsx` screenshots collapsed and expanded states, a
+disabled disclosure, the focus-visible trigger, and long panel content, in the
+`light` and `dark` themes with reduced motion emulated, named
+`<screenshot>-<theme>`. Baselines live in `__screenshots__` and are rendered in
+the Playwright Docker image with `npm run test:visual`.
+
+## Acceptance criteria
+
+- The implementation composes React Aria Components `Disclosure`, `Heading`,
+  and `DisclosurePanel` from `react-aria-components@1.22.1`, plus the
+  design-system `Button` with `slot="trigger"` and `variant="ghost"`, rendered
+  by `Disclosure.Header` with the trailing `ChevronRightIcon`.
+- The public compound names are exactly `Disclosure`, `Disclosure.Header`, and
+  `Disclosure.Panel`, each forwarding its upstream props except `style` and
+  `render`. `Disclosure.Header` renders the trigger itself, so the ghost
+  variant and `slot="trigger"` wiring cannot be omitted.
+- Controlled and uncontrolled expanded state, disabled behavior (including the
+  Header forwarding the disabled state to the Button), keyboard and pointer
+  toggling, and the trigger/panel ARIA relationship are provided by React Aria
+  Components with the documented Header glue.
+- The borderless structure matches the confirmed decision: no container chrome,
+  surface, border, or radius tokens; the panel provides only padding.
+- Expanding and collapsing animate the panel height with the shared enter and
+  exit motion tokens, and are immediate under `prefers-reduced-motion:
+reduce`.
+- The heading host margin is reset to `dimensions.none`, and descendant focus
+  rings are never clipped by the panel's overflow clipping.
+- All documented keyboard behavior, accessibility relationships, and reduced
+  motion behavior are tested; no raw design values appear in component CSS.
+
+## Workflow status
+
+### Workflow run 2026-12-08
+
+Written by the component workflow (`workflow/`) and kept up to date during its run. Earlier runs keep their own subsections.
+
+- Specification: review passed in round 3; waiting for the user's approval.
+- Component tokens, Penpot design and React implementation: not started by the workflow.
+
+Decisions:
+
+- 2026-12-08, user, **Trigger composition**: Header renders the trigger (option A, recommended)
+- 2026-12-08, spec author, **Header trigger layout**: Disclosure.Header renders a full-width ghost Button row: label at the inline-start, chevron at the inline-end, vertically centered, the whole row clickable. Reason: Matches the React Aria Disclosure example and the accordion pattern of Radix, MUI and Chakra (all full-width headers), and gives the largest click target. Recorded so the human can prefer a compact inline trigger instead.
+- 2026-12-08, spec author, **Chevron indicator**: Use the existing ChevronRightIcon as the trigger's trailing icon: it points right when collapsed and rotates 90° to point down when expanded, animating with the panel, and is not mirrored in RTL. Reason: The React Aria Disclosure example uses ChevronRight (size 18) with `rotate: 0deg → 90deg` (verified in the researcher's findings from react-aria.adobe.com/Disclosure and the reference markdown). It is a vertical-expansion state indicator, so it is not mirrored in RTL. The repo's outlined ChevronRightIcon already exists.
+- 2026-12-08, spec author, **Heading level default and type**: Disclosure.Header keeps React Aria Heading's default level 3 and narrows the forwarded `level` prop from `number` to `1 | 2 | 3 | 4 | 5 | 6`. Reason: React Aria `Heading` renders `h${level}` with `level` defaulting to 3 (Heading.d.ts/Heading.mjs); narrowing rejects invalid heading levels, per the authoring guide's instruction to narrow heading levels.
+- 2026-12-08, spec author, **Panel role default**: Disclosure.Panel keeps React Aria DisclosurePanel's default role `group`, with `region` available through the forwarded `role` prop. Reason: The installed DisclosurePanel defaults `role` to `group` and accepts only `group | region` (Disclosure.d.ts); the request forwards all DisclosurePanel props except style/render, so the upstream default is preserved.
+- 2026-12-08, spec author, **Disabled-state forwarding**: Disclosure.Header forwards the root Disclosure's disabled state to the internal Button through a module-internal context, so a disabled Disclosure renders a disabled trigger. Reason: Verified by rendering: with `<Disclosure isDisabled>`, the design-system Button in the trigger slot stays enabled because the Button always passes its own `isDisabled` (default false), which React Aria's `mergeProps` lets override the slot value. React Aria exposes no public context carrying `isDisabled`, so the family shares it internally.
+- 2026-12-08, spec author, **Borderless structure and height-only animation**: The Disclosure is borderless (no container chrome) and the panel animates its height only, in normal flow, reusing the semantic motion.enter/motion.exit roles and motion.control for the chevron. Reason: Follows the React Aria example (borderless full-width panel, `height: var(--disclosure-panel-height)` with `overflow: clip`, `transition: none` under reduced motion) and the request that opening pushes other content down.

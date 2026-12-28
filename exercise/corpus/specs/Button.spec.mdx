@@ -1,0 +1,738 @@
+# Button
+
+## Component classification
+
+- Participates in HTML forms: **yes**
+- Storybook title: `Components/Form/Button`
+
+## Purpose
+
+A Button triggers an action. While that action is running, the Button can show
+that it is pending.
+
+Use a Link when activating the element navigates to another location.
+
+## Implementation foundation
+
+Compose React Aria Components `Button` to provide native button semantics,
+press handling, focus behavior, and state attributes. Do not recreate its
+interaction behavior. Forward compatible React Aria Components Button
+properties, including accessible naming, form, and event properties, unless
+they are explicitly defined below.
+
+The pending state uses React Aria Components' own `isPending` support on
+`Button`, with a React Aria Components `ProgressBar` (`isIndeterminate`) as the
+carrier of the pending text. While pending, React Aria Components keeps the
+control focusable, marks it `aria-disabled`, suppresses press and hover
+interaction, stops a `submit` Button from submitting, adds the `ProgressBar`'s
+label to the Button's accessible name, and announces the change. Do not
+recreate any of this behavior and do not add a live region of Button's own.
+Spinner supplies only the visual indicator.
+
+## Anatomy
+
+- Button container
+- Optional leading icon
+- Optional label, rendered with Typography using the `content` variant and the
+  `ui` scale (`scale="ui"`)
+- Optional trailing icon
+- Pending indicator, rendered only while pending, in place of the leading icon
+
+When a label is present, render the leading icon before it and the trailing
+icon after it. An icon-only Button uses the leading icon slot. While pending,
+the pending indicator takes the leading icon slot (see
+[Pending state](#pending-state)).
+
+## Variants
+
+- `primary` (default)
+- `secondary`
+- `destructive`
+- `ghost`
+
+`ghost` is a low-emphasis variant with a transparent background and no visible
+border or surface in its default state. It has subtle hover and pressed overlay
+feedback and the same focus-visible treatment as the other variants. Its label
+and icons use the color inherited from the surrounding context (`currentColor`)
+instead of a fixed semantic content color. The label gets it through
+Typography's `textColor="inherit"`. For example, an icon-only `ghost` Button
+inside a colored Toast or Alert follows that component's text color. `ghost`
+works with or without a label, with every size, and with every supported icon
+slot combination.
+
+## Sizes
+
+- `small`
+- `medium` (default)
+- `large`
+
+The label uses the corresponding Typography size:
+
+| Button size | Typography size |
+| ----------- | --------------- |
+| `small`     | `sm`            |
+| `medium`    | `md`            |
+| `large`     | `lg`            |
+
+Icons have a fixed square size for each Button size. Their width and height
+are both controlled by a dedicated Button icon-size token.
+
+### Label type scale
+
+The label always uses Typography's fixed `ui` scale: Button passes
+`scale="ui"` explicitly, because Typography's `scale` defaults to `fluid` and
+omitting it would make the label viewport-dependent. Button does not expose a
+`scale` prop. The label's computed font size is the same at every viewport
+width. It still follows the user's browser font-size setting and page zoom,
+because `ui` sizes are `rem` values.
+
+### Height is a minimum
+
+The size tokens define the **minimum** height of the Button, not a fixed
+height. The Button is at least that tall and grows when its content grows, for
+example with a larger browser font size, page zoom, WCAG 1.4.12 text-spacing
+overrides, a wrapped label, or a longer translated label. The Button sets no
+fixed `height` and no `max-height`, and it never clips or overlaps its label or
+icons.
+
+- Each size has block padding so the label has room above and below it when the
+  Button grows.
+- With the default root font size, a single-line label and the default text
+  spacing, the Button renders at its minimum height. The block padding plus the
+  single-line content row height must therefore not exceed the minimum height
+  at the default font size.
+- The minimum height applies to every variant, including `ghost`, and to
+  Buttons with or without icons. Icons keep their fixed square size and stay
+  vertically centered when the Button is taller than the icon.
+- The horizontal geometry is `padding-inline`, `radius`, and the icon-to-label
+  gap, each with a per-size role.
+- The label wraps onto multiple lines when it does not fit, and the Button
+  grows taller. It is not truncated, no tooltip is used, and no text is hidden.
+- Icon-only Buttons use the same `min-height`. Their width is the icon width
+  plus twice the `padding-inline`. `small` is square; `medium` and `large` keep
+  that width calculation.
+
+### No fluid sizing
+
+The label is on the fixed `ui` scale and the geometry is token-backed and fixed
+for each size; the Button grows only because its content grows, which
+`min-height` already provides. Button CSS must not use `clamp()`, a `vw` unit,
+or any viewport-dependent size.
+
+## States
+
+- default
+- hovered
+- pressed
+- focus-visible
+- disabled
+- pending (see [Pending state](#pending-state))
+
+React Aria Components provides the interaction state. Disabled content color
+applies regardless of the selected variant, including `ghost`.
+
+`disabled` overrides `pending`. `pending` suppresses `hovered` and `pressed`;
+`focus-visible` still applies.
+
+For `ghost`:
+
+- default has a transparent container background and no visible border.
+- hovered and pressed show a translucent overlay on the container background
+  that lets the surrounding surface remain visible. The overlay uses the shared
+  semantic hover and pressed overlay roles (see Token contract). Pressed is
+  visually distinguishable from hovered. Neither state changes the content
+  color or the Button geometry.
+- focus-visible shows the same focus treatment as the other variants, and it
+  remains visible on the transparent container.
+- disabled keeps the transparent background, shows no hover or pressed
+  overlay, and uses the shared disabled content color, `subtle`.
+- in forced-colors mode only, hovered and pressed also show a system-color
+  border or outline, because the overlay is not rendered there. The border or
+  outline does not change the Button geometry. Outside forced-colors mode,
+  `ghost` never shows a border or outline for hovered or pressed.
+
+## Pending state
+
+A Button is pending while the action it triggered is still running. The caller
+owns the state through `isPending` and supplies the pending text through
+`pendingLabel`. Button has no uncontrolled pending state and never sets
+`isPending` itself, for example when it is pressed.
+
+### Precedence and styling
+
+- `disabled` wins over `pending`. When `isDisabled` is `true`, the Button
+  renders as disabled and `isPending` has no effect: no pending indicator, no
+  `data-pending`, no pending name, no announcement, and `leadingIcon` is shown
+  as usual.
+- A pending Button keeps its variant's default container background, border,
+  and content color. It is not styled as disabled and never uses the `subtle`
+  disabled content color.
+- Hovered and pressed feedback is not shown while pending. The cursor is
+  `default`, like a disabled Button.
+
+### Interaction
+
+- The Button stays focusable and keeps its place in the tab order. Focus is not
+  moved or lost when pending starts or ends. It shows the shared focus ring
+  exactly as in the other states.
+- Pointer input, Enter, and Space do not activate the Button: `onPress`,
+  `onPressStart`, `onPressEnd`, and `onPressChange` are not called, and a
+  `type="submit"` Button does not submit its form.
+- Focus and blur handlers, and the browser's pointer and mouse enter and leave
+  events (`onPointerEnter`, `onPointerLeave`, `onMouseEnter`, and
+  `onMouseLeave`), still run, so a Tooltip or other overlay on the Button keeps
+  working. React Aria Components' hover state and its `onHoverStart`,
+  `onHoverEnd`, and `onHoverChange` props do not run while pending.
+- The Button exposes `aria-disabled="true"` and `data-pending` while pending.
+  It does not set the `disabled` attribute, which would remove it from the tab
+  order.
+
+### Indicator
+
+- While pending, the Button renders the indicator in the leading icon slot,
+  before the label.
+- The indicator replaces `leadingIcon` when one is provided. `leadingIcon` is
+  not rendered while pending and returns when pending ends. `trailingIcon` and
+  the label are unchanged and stay visible. The label is never replaced, hidden,
+  or reworded.
+- The indicator is Spinner, with `size` equal to the Button `size` (`small`,
+  `medium`, or `large`) and `arcColor="inherit"`, for every variant including
+  `ghost`. The arc therefore has the same current content color as the label and
+  icons: `inverse` on `primary` and `destructive`, `primary` on `secondary`, and
+  the color inherited from the surrounding context on `ghost`. Button gives the
+  indicator no independent color. Spinner's diameters (16, 24, and 32) equal the
+  Button icon sizes, so the arc fills the icon box.
+- Height never changes: the indicator is the size of an icon, so each Button
+  keeps its minimum height. An icon-only Button and a Button with a
+  `leadingIcon` keep their width because the indicator replaces the icon. A
+  Button without a `leadingIcon` gains one icon width plus
+  `button.icon.label.gap`, so it becomes wider while pending. That width change
+  is accepted: Button reserves no space and does not hide the label to keep its
+  width.
+- Spinner sits in the same decorative (`aria-hidden`) icon slot as the other
+  icons. Its required `aria-label` receives `pendingLabel`, but Spinner's
+  `status` role is never exposed.
+
+### Accessible name and announcement
+
+- Button renders a React Aria Components `ProgressBar` with `isIndeterminate`
+  and `aria-label` set to `pendingLabel`, only while pending. It exposes no
+  value, adds no visual size or spacing beyond the icon box, and is not inside
+  an `aria-hidden` subtree, so its label reaches the Button's accessible name
+  for a Button named by its visible label as well as one named by `aria-label`
+  or `aria-labelledby`.
+- While pending, the accessible name contains both the Button's own name (visible
+  label, `aria-label`, or `aria-labelledby`) and `pendingLabel`. The order of
+  the two parts is not specified.
+- React Aria Components announces the change assertively when pending starts or
+  ends while the Button has focus. Nothing is announced when the Button is not
+  focused; announcing a pending change on an unfocused Button is the caller's
+  responsibility.
+- `pendingLabel` is caller-supplied text. Button has no built-in strings and no
+  default, so the caller localizes it.
+
+### Motion
+
+Button has no animation or transition of its own. The only motion is the
+rotation of the pending indicator, which comes from Spinner and its semantic
+motion tokens. Under `prefers-reduced-motion: reduce`, the rotation stops and
+the static arc remains the visible indicator. Button adds no alternative
+animation. A static arc is a weaker cue than a rotating one. This is accepted
+because the label stays visible and assistive technology still receives
+`pendingLabel`.
+
+## Behavior
+
+- Activates with pointer input and React Aria Components' supported keyboard
+  interaction for a button.
+- Does not activate while disabled.
+- `leadingIcon` is rendered before the label; `trailingIcon` is rendered after
+  the label. Either or both icon slots may accompany a label.
+- The leading icon may be used without `children` to create an icon-only
+  Button. In this case, `trailingIcon` must be omitted and the Button must have
+  an accessible name from `aria-label` or `aria-labelledby`.
+- `trailingIcon` without a label is not supported.
+- Icons are decorative and must not replace or conflict with the Button's
+  accessible name.
+- The label receives its semantic content color through Typography's
+  `textColor` prop. Icons inherit that same content color.
+- For `ghost` (when not disabled), the label is rendered by Typography with
+  `textColor="inherit"`, and the label and icons use the `currentColor`
+  inherited from the surrounding context. The Button container must inherit the
+  surrounding `color` instead of using the user agent's button text color.
+- The label is rendered by Typography with `scale="ui"` for every variant and
+  state.
+- The Button grows with its content instead of clipping it. The focus ring is
+  drawn with `outline`, so it does not change the Button's size.
+- `primary`, `secondary`, and `destructive` cast the shared raised shadow,
+  `button.shadow`, as their `box-shadow` in every enabled state, pending
+  included. `ghost` and every disabled Button cast no shadow, so a surface-less
+  or unavailable Button does not look raised. The shadow is drawn outside the
+  border box and does not change the Button's size. Forced-colors mode removes
+  it.
+- The variant does not change the Button's accessible name, role, focusability,
+  or keyboard behavior.
+- The component does not own application state. React Aria Components owns
+  press and focus interaction state; callers provide event handlers such as
+  `onPress` and native form attributes as needed.
+
+## Content color
+
+Apply the same semantic content color to the label and icons:
+
+| Button variant or state | Typography `textColor` and icon color |
+| ----------------------- | ------------------------------------- |
+| `primary`               | `inverse`                             |
+| `secondary`             | `primary`                             |
+| `destructive`           | `inverse`                             |
+| `ghost`                 | `inherit` (see below)                 |
+| `disabled`              | `subtle`                              |
+
+Icons must use the current text color so their color follows the variant and
+disabled state. Do not give either icon slot an independent color.
+
+`ghost` changes only the source of that color: instead of a fixed semantic
+content color, the label uses Typography's `textColor="inherit"` (a documented
+Typography option that applies `color: inherit`), and the icons use the same
+inherited `currentColor`. Hovering or pressing does not change it. Button CSS
+must not set a color on the `ghost` label to achieve this. The disabled row
+applies to `ghost` as well: a disabled `ghost` Button uses `textColor="subtle"`
+for the label and the `subtle` color for the icons rather than the inherited
+color.
+
+## Accessibility
+
+- Every Button must have an accessible name.
+- Text buttons are named by their visible label unless `aria-label` or
+  `aria-labelledby` supplies the name.
+- Icon-only Buttons require `aria-label` or `aria-labelledby`.
+- Icons are decorative to assistive technology; the Button label or naming
+  property communicates the action.
+- Keyboard focus must be clearly visible, and keyboard interaction must follow
+  React Aria Components Button behavior.
+- Color must not be the only indication of state.
+- The pending state is not conveyed by color alone: the indicator's shape
+  replaces the leading icon, and the accessible name and announcement carry
+  `pendingLabel`. See [Pending state](#pending-state) for focus, name,
+  announcement, and activation behavior.
+- A pending Button stays focusable and keeps its focus when pending starts or
+  ends. It must not use the `disabled` attribute for pending.
+- The pending indicator's arc uses the Button's own content color on the
+  Button's own default surface, the same pairing as the label, so it meets the
+  shared 3:1 non-text contrast in light and dark for `primary`, `secondary`, and
+  `destructive`. On `ghost` the inherited color is the responsibility of the
+  surrounding context, as for the label.
+- The component must support high-contrast/forced-colors mode. In forced-colors
+  mode the pending arc is drawn in the system color of the Button text
+  (`ButtonText`, which Button sets on the indicator because the arc only
+  inherits the author color) and stays visible, for every variant.
+- Text must remain readable and unclipped when it grows: the label scales with
+  the user's browser font size and page zoom (WCAG 2.2 SC 1.4.4 Resize Text),
+  and the Button grows with it instead of clipping or overlapping content.
+- Content must not be lost or clipped when the user overrides text spacing (line
+  height 1.5, letter spacing 0.12em, word spacing 0.16em; WCAG 2.2 SC 1.4.12
+  Text Spacing). The Button has no fixed height, `max-height`, or clipping
+  `overflow` that would hide the label or icons.
+- Text must not force two-dimensional scrolling at the reflow width (WCAG 2.2
+  SC 1.4.10 Reflow). This is why the label wraps instead of staying on one
+  line.
+- Target size: the Button's pointer target must be at least 24 by 24 CSS px
+  (WCAG 2.2 SC 2.5.8 Target Size (Minimum)). It applies to every size, every
+  variant (including `ghost`, whose target is its container box even when no
+  surface is visible), and icon-only Buttons. 44 CSS px is guidance only, not a
+  requirement; `small` is intended for dense, non-touch contexts.
+- `ghost` has no visible surface or border by default, so its focus-visible
+  indication must stay clearly visible against whatever surface it is placed on.
+  Do not rely on the container background to show focus. `ghost` uses the same
+  shared focus ring as every other variant (see the Component Authoring
+  Standard), which reaches the shared 3:1 non-text contrast against every
+  semantic surface, including the Toast and Alert level surfaces, in the light
+  and dark themes.
+- In forced-colors mode, `ghost` must remain recognizable as an interactive
+  control: its label and icons use system colors, its focus indication stays
+  visible, and hovered and pressed show a system-color border or outline
+  because the overlay background is removed. The translucent overlay is not the
+  only indication of state.
+- A `ghost` label or icon-only glyph uses the inherited color, so its contrast
+  against the surrounding surface is the responsibility of the context that
+  supplies the color. The inherited label can fall below 4.5:1 in transient
+  hovered and pressed states on some Toast and Alert level surfaces; this is
+  accepted because the surrounding context owns the inherited color. Where the
+  `ghost` Button is used with a documented surface, check the pairing in every
+  supported theme.
+- Disabled `ghost` content uses the shared `subtle` disabled color and, like
+  every other disabled Button, is exempt from the contrast baseline for inactive
+  components. It must remain distinguishable from an enabled `ghost` Button
+  without relying on color alone, such as through its non-interactive semantics
+  and pointer behavior.
+
+## Content guidelines
+
+- Use a short action-oriented label.
+- Prefer “Save changes” to “Yes”.
+- Do not use punctuation unless necessary.
+- Avoid wrapping the label where possible. Keep it short enough to fit on one
+  line at the default text size, but expect longer lines when text is enlarged
+  or translated.
+- Choose icons that clarify the action; do not use an icon as a substitute for
+  a visible label except for the explicitly named icon-only pattern.
+- Supply an accessible name that describes the action for every icon-only
+  Button.
+- Write `pendingLabel` as a few words that describe the work in progress, such
+  as "Saving", in the user's language. Do not repeat the Button's label.
+- Do not change the label text while pending. The label and `pendingLabel` are
+  read together.
+- Use `isPending` only for work the user is waiting on. Use `isDisabled` for an
+  action that is unavailable. Avoid flashing the indicator for work that
+  finishes almost immediately.
+
+## Public API
+
+Unchanged button props are inherited from React Aria Components 1.22.1's
+`ButtonProps` in `react-aria-components`. The wrapper derives them with
+`Omit<ButtonProps, 'children' | 'className' | 'isPending'>`: it replaces
+`children` and `isPending`, excludes `className`, and keeps all other props,
+including `isDisabled`, accessible-name attributes, events, and DOM attributes,
+at their upstream types. It does not redeclare or enumerate those inherited
+props.
+
+| Prop           | Type                                           | Default   | Description                                                                                                                                                                                                                                                                                       |
+| -------------- | ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `variant`      | `primary \| secondary \| destructive \| ghost` | `primary` | Selects the visual variant and its semantic content color. `ghost` uses the color inherited from the surrounding context (Typography `textColor="inherit"`).                                                                                                                                      |
+| `size`         | `small \| medium \| large`                     | `medium`  | Selects the minimum Button height, the Button and icon size, and the corresponding label Typography size. The label always uses the `ui` scale; Button has no `scale` prop.                                                                                                                       |
+| `isPending`    | `boolean`                                      | none      | Marks the action as running. Replaces the leading icon with the pending indicator, keeps the Button focusable, and suppresses activation. Omitting it renders a normal Button and does not require `pendingLabel`. No effect while `isDisabled` is `true`. Provided together with `pendingLabel`. |
+| `pendingLabel` | `string`                                       | none      | Nonempty accessible text for the pending state, added to the Button's accessible name while pending. Has no default. Provided together with `isPending`.                                                                                                                                          |
+| `leadingIcon`  | `ReactNode`                                    | none      | Optional decorative icon before the label. May be the only visible content when `children` is omitted. Not rendered while pending.                                                                                                                                                                |
+| `children`     | `ReactNode`                                    | none      | Optional visible label content, rendered with Typography. Required when `trailingIcon` is provided.                                                                                                                                                                                               |
+| `trailingIcon` | `ReactNode`                                    | none      | Optional decorative icon after the label; requires `children`.                                                                                                                                                                                                                                    |
+
+`leadingIcon` and `trailingIcon` accept decorative icon content. They do not
+provide independent accessible names or color overrides. At least one of
+`children` or `leadingIcon` must be provided. When `children` is omitted,
+`leadingIcon` is required and `trailingIcon` is omitted.
+
+`isPending` and `pendingLabel` are provided together or both omitted. Passing
+one without the other is a type error. Passing `isPending={false}` still
+requires `pendingLabel`, so the text exists before pending starts. When
+`isPending` is provided, an empty or whitespace-only `pendingLabel` is a
+programming error: Button throws a `TypeError`, as Spinner does for an empty
+`aria-label`. Neither prop has a default. Button passes `isPending` to React
+Aria Components only while the Button is not disabled. CloseButton does not
+expose `isPending` or `pendingLabel`.
+
+## Token contract
+
+Button tokens cover the container surface and border by variant and
+interaction state; semantic content color for the label and icons by variant
+and disabled state; and size-dependent geometry (minimum height, block and
+inline padding, radius), icon dimensions, and spacing between an icon and
+label. Button defines no typography, fluid-size, or focus-ring tokens: the
+label gets its type from Typography with `scale="ui"`, and every variant draws
+the shared focus ring (`colors.focus.ring`, `focus.ring.width`,
+`focus.ring.offset`) as an outline. Icons use the Button content color and need
+no separate color token. Colors are theme-aware through the semantic color
+files; component tokens alias them and never copy their values.
+
+The pending state adds no Button tokens. A pending Button reuses its variant's
+default container, border, and content roles. Spinner's diameters resolve to the
+same dimension aliases as `button.<size>.icon.width` and `.icon.height`
+(`dimensions.md`, `dimensions.20`, and `dimensions.lg`), so the arc fills the
+icon box. `arcColor="inherit"` uses no color token, and Spinner's motion tokens
+supply the rotation and its reduced-motion behavior. The `default` cursor is
+not tokenized.
+
+### Geometry
+
+| Role                          | Token                                                                         | Used as                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Minimum height, per size      | `button.small.height`, `button.medium.height`, `button.large.height`          | `min-height` of the Button, never a fixed `height`                         |
+| Block padding, per size       | `button.small.padding-block`, `.medium.padding-block`, `.large.padding-block` | `padding-block` of the Button, so the label has room when it grows         |
+| Inline padding, per size      | `button.<size>.padding-inline`                                                | `padding-inline`, and the icon-only width calculation                      |
+| Radius, per size              | `button.<size>.radius`                                                        | `border-radius`                                                            |
+| Icon width and height         | `button.<size>.icon.width`, `.icon.height`                                    | Fixed square icon size                                                     |
+| Gap between an icon and label | `button.icon.label.gap`                                                       | Horizontal spacing between an icon and the label (aliases `dimensions.sm`) |
+| Border width                  | `button.border-width`                                                         | Container border (aliases `borders.sm`, 1px)                               |
+| Elevation                     | `button.shadow`                                                               | `box-shadow` of enabled `primary`, `secondary`, and `destructive` Buttons  |
+
+`button.shadow` aliases the theme-aware `shadow.raised`: in light, two soft
+layers of near-black at 8% and 4%; in dark, one layer of black at 40%, because
+a dark surface needs a darker shadow to read as raised.
+
+The `$description` of each `button.<size>.height` states that it is a minimum
+height.
+
+Icon sizes alias existing display dimension tokens:
+
+| Button size | Width and height tokens                    | Alias           |
+| ----------- | ------------------------------------------ | --------------- |
+| `small`     | `button.small.icon.width`, `.icon.height`  | `dimensions.md` |
+| `medium`    | `button.medium.icon.width`, `.icon.height` | `dimensions.20` |
+| `large`     | `button.large.icon.width`, `.icon.height`  | `dimensions.lg` |
+
+Block padding aliases existing semantic `dimensions.*` roles (values at the
+default 16px root font size):
+
+| Token                         | Alias           | Resolved | Generated CSS variable          |
+| ----------------------------- | --------------- | -------- | ------------------------------- |
+| `button.small.padding-block`  | `dimensions.xs` | 4px      | `--button-small-padding-block`  |
+| `button.medium.padding-block` | `dimensions.6`  | 6px      | `--button-medium-padding-block` |
+| `button.large.padding-block`  | `dimensions.sm` | 8px      | `--button-large-padding-block`  |
+
+Fit check at the default root font size with a single-line label and the
+default text spacing. The content row is the taller of the label line height
+(the `ui` content size times the `line-height.normal` ratio of 1.5) and the
+fixed icon height. The Button uses `box-sizing: border-box` and a 1px border on
+each side.
+
+| Size     | Min height   | Label line height | Icon height | Content row | 2 x padding-block | 2 x border | Total | Slack |
+| -------- | ------------ | ----------------- | ----------- | ----------- | ----------------- | ---------- | ----- | ----- |
+| `small`  | 32px (`xl`)  | 14 x 1.5 = 21px   | 16px        | 21px        | 8px               | 2px        | 31px  | 1px   |
+| `medium` | 40px (`40`)  | 16 x 1.5 = 24px   | 20px        | 24px        | 12px              | 2px        | 38px  | 2px   |
+| `large`  | 48px (`2xl`) | 18 x 1.5 = 27px   | 24px        | 27px        | 16px              | 2px        | 45px  | 3px   |
+
+Every minimum height resolves to at least 24px. The next larger padding step
+does not fit for any size (`small` with `dimensions.6` is 35px; `medium` with
+`dimensions.sm` is 42px; `large` with `dimensions.10` is 49px). Because every
+size leaves 3px of slack or less, re-run this check whenever a height, block
+padding, border width, icon size, or label size changes.
+
+### Shared overlay tokens
+
+Used by `ghost`; not Button-specific, so other components can reuse them:
+
+| Token                                                       | Theme | Alias                             | Resolved value          |
+| ----------------------------------------------------------- | ----- | --------------------------------- | ----------------------- |
+| `colors.alpha.neutral-950.8`, `colors.alpha.neutral-950.12` | all   | primitive translucent neutral 950 | `#0c0e14` at 8% and 12% |
+| `colors.alpha.white.8`, `colors.alpha.white.12`             | all   | primitive translucent white       | `#ffffff` at 8% and 12% |
+| `colors.transparent`                                        | all   | primitive transparent             | fully transparent       |
+| `colors.overlay.hover`                                      | light | `colors.alpha.neutral-950.8`      | neutral 950 at 8%       |
+| `colors.overlay.pressed`                                    | light | `colors.alpha.neutral-950.12`     | neutral 950 at 12%      |
+| `colors.overlay.hover`                                      | dark  | `colors.alpha.white.8`            | white at 8%             |
+| `colors.overlay.pressed`                                    | dark  | `colors.alpha.white.12`           | white at 12%            |
+
+The pressed overlay is more opaque than the hover overlay (12% against 8%), so
+pressed is visually distinguishable from hovered. Both let the surrounding surface show
+through.
+
+### Button `ghost` tokens
+
+| Role                           | Token                              | Alias                    |
+| ------------------------------ | ---------------------------------- | ------------------------ |
+| Container background, default  | `button.ghost.background.default`  | `colors.transparent`     |
+| Container background, hovered  | `button.ghost.background.hover`    | `colors.overlay.hover`   |
+| Container background, pressed  | `button.ghost.background.pressed`  | `colors.overlay.pressed` |
+| Container background, disabled | `button.ghost.background.disabled` | `colors.transparent`     |
+| Content color, disabled        | `button.ghost.content.disabled`    | `colors.content.subtle`  |
+
+`ghost` reuses the existing size geometry tokens and has no focus-ring tokens.
+
+Roles with no token:
+
+- Border: none visible in any state outside forced-colors mode. No
+  `button.ghost.border.*` tokens exist. The forced-colors hovered and pressed
+  border or outline uses CSS system colors in a forced-colors media query.
+- Content color for default, hovered, and pressed: the label uses Typography
+  `textColor="inherit"` and the icons use the inherited `currentColor`. Only the
+  disabled content color is tokenized, and it reuses the semantic `subtle`
+  content role like the other variants.
+- Forced-colors behavior: system colors for the content, the focus indication,
+  and the hovered and pressed border or outline.
+
+## Required examples
+
+- Text-only Button
+- Button with a leading icon and label
+- Button with a trailing icon and label
+- Button with both icons and a label
+- Icon-only Button with a leading icon and an accessible name
+- Disabled Button
+- Long label
+- `ghost` text Button, with and without icons
+- `ghost` icon-only Button with a leading icon and an accessible name
+- Every `ghost` size
+- `ghost` Button inside a colored parent (for example a colored Alert or Toast
+  text color) whose label and icons visibly inherit that parent's color
+- Disabled `ghost` Button
+- `ghost` Button in light theme and dark theme
+- Every size with a larger root font size (for example 200%) showing the Button
+  growing taller with its text and nothing clipped
+- Every size with WCAG 1.4.12 text-spacing overrides applied
+- Narrow viewport with a long or translated label showing the label wrapping and
+  the Button growing taller
+- Buttons of different sizes and variants in one row showing the common minimum
+  heights
+- Icon-only Button at every size, including the minimum target size
+- Pending text-only Button in every variant and size, with a non-pending Button
+  of the same size beside it showing the same height
+- Pending Button with a `leadingIcon` replaced by the indicator, and with both
+  icons, where the trailing icon remains
+- Pending icon-only Button with an accessible name
+- Pending `ghost` Button inside a colored parent, whose arc visibly inherits the
+  parent's color
+- Pending Button that documents the system reduced-motion preference
+- Button with both `isPending` and `isDisabled`, where disabled wins
+- Pending `type="submit"` Button inside a form
+- Pending Button in light theme and dark theme
+
+Storybook cannot emulate a media feature, so forced-colors mode and emulated
+reduced motion have no story of their own. The Required tests cover them: they
+emulate the media feature and assert the computed styles.
+
+## Required tests
+
+- Accessibility checks for every story.
+- Pointer input activates the Button.
+- Enter and Space activate the focused Button.
+- Disabled prevents pointer and keyboard activation.
+- Every Button has the documented accessible name, including icon-only
+  examples.
+- The required icon and label combinations render in the documented order.
+- Variant, size, focus-visible, and disabled states use the expected
+  token-backed styles.
+- Enabled `primary`, `secondary`, and `destructive` Buttons have the
+  `button.shadow` box shadow in light and dark, also when hovered, pressed, and
+  pending; `ghost` and disabled Buttons of every variant have none, and
+  forced-colors mode removes it.
+- The label is rendered by Typography with `scale="ui"` for every variant, size,
+  and state.
+- The label's computed font size is the same at a narrow and at a wide viewport
+  width, for every size.
+- The Button uses `min-height` (the size's minimum height token) and block
+  padding, and has no fixed `height` and no `max-height`. At the default root
+  font size with a single-line label, the Button's height equals the size's
+  minimum height.
+- With a larger root font size, the label's computed font size and the Button's
+  height both increase, and the label and icons stay within the Button box.
+- With text-spacing overrides applied (line height 1.5, letter spacing 0.12em,
+  word spacing 0.16em), the label and icons are not clipped and do not overlap.
+- A long label wraps and the Button grows taller instead of overflowing or being
+  truncated.
+- Each size's pointer target is at least 24 by 24 CSS px, including icon-only
+  Buttons and `ghost`; each `button.<size>.height` token resolves to at least 24
+  CSS px.
+- Button CSS contains no `clamp()`, `vw` unit, or other viewport-dependent size.
+- `ghost` renders its label with Typography `textColor="inherit"`, and its label
+  and icons resolve to the inherited color of a colored parent. Changing the
+  parent's color changes the Button's content color.
+- `ghost` label and icons keep the inherited color in hovered and pressed
+  states.
+- `ghost` has a transparent background and no visible border in default, and
+  hovered and pressed apply the documented overlay.
+- A disabled `ghost` Button uses the `subtle` disabled content color instead of
+  the inherited color, shows no hover or pressed overlay, and does not activate.
+- `ghost` icon-only and text Buttons have the documented accessible name and
+  show a visible focus indication on a transparent background.
+- In forced-colors mode, hovered and pressed `ghost` show a system-color border
+  or outline; outside forced-colors mode they show none.
+- `ghost` remains usable in forced-colors mode.
+- The `ghost` focus ring (the shared focus ring) meets 3:1 contrast against each
+  surface `ghost` is used on, including Toast and Alert level surfaces, in light
+  and dark.
+
+Pending state:
+
+- `isPending` without `pendingLabel`, and `pendingLabel` without `isPending`,
+  are type errors. With `isPending` provided, an empty or whitespace-only
+  `pendingLabel` throws a `TypeError`.
+- While pending, pointer input, Enter, and Space call none of `onPress`,
+  `onPressStart`, `onPressEnd`, and `onPressChange`, and a `type="submit"` Button
+  does not submit its form. After pending ends, activation works again.
+- A pending Button is reachable with Tab, keeps focus when `isPending` changes,
+  shows the shared focus ring with the unchanged size (`expectFocusRing`), and
+  still runs forwarded focus and blur handlers.
+- While pending, forwarded `onPointerEnter`, `onPointerLeave`, `onMouseEnter`,
+  and `onMouseLeave` handlers still run.
+- A pending Button has `aria-disabled="true"` and `data-pending` and no
+  `disabled` attribute. A non-pending Button has none of them.
+- While pending, the accessible name contains both the Button's own name and
+  `pendingLabel` for a text Button, a Button with a leading icon, a Button with
+  both icons, and an icon-only Button, and for a Button named by `aria-label` or
+  `aria-labelledby`. Without pending, the name is unchanged.
+- The pending `ProgressBar` is indeterminate, exposes no value, and is not inside
+  an `aria-hidden` subtree. Spinner's `status` role is not exposed, and
+  `pendingLabel` is exposed once.
+- Starting pending while the Button has focus produces an announcement that
+  includes `pendingLabel`.
+- While pending, `leadingIcon` is not rendered and returns when pending ends.
+  `trailingIcon` and the label stay rendered with unchanged text.
+- The indicator is Spinner with the `size` that matches the Button `size` and
+  `arcColor="inherit"`. Its computed arc color equals the Button's content color
+  for every variant in light and dark, and for `ghost` it follows a change of the
+  parent's color. Each Spinner diameter equals the Button icon size of the
+  matching size.
+- A pending Button has the same height as its non-pending form for every size
+  and variant. A text-only Button becomes wider by exactly one icon width plus
+  `button.icon.label.gap`. Icon-only and leading-icon Buttons keep their width.
+- Hovered and pressed styles are not applied while pending, and the cursor is
+  `default`.
+- With both `isPending` and `isDisabled`, no indicator renders, `data-pending` is
+  absent, the leading icon renders, and the disabled content color applies.
+- The pending arc rotates under the normal motion preference and does not
+  animate under `prefers-reduced-motion: reduce`.
+- In forced-colors mode, the pending arc has the same color as the Button's
+  text (`ButtonText`) for every variant and stays visible.
+
+### Visual tests
+
+`Button.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+| Screenshot                        | Props                                                                                                                                                                |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `button-{variant}-{size}`         | Every combination of `variant` (`primary`, `secondary`, `destructive`, `ghost`) and `size` (`small`, `medium`, `large`), as a text-only Button in its default state. |
+| `button-pending-{variant}-{size}` | Every combination of `variant` and `size`, as a text-only Button with `isPending`. The arc is static because of the emulated reduced-motion preference.              |
+
+## Acceptance criteria
+
+- All variants and sizes use tokens.
+- The label uses the Typography `content` variant, the `ui` scale
+  (`scale="ui"`, passed explicitly), and the size that corresponds to the Button
+  size.
+- The size tokens are used as `min-height`; the Button grows with its content
+  and never clips or overlaps it. At the default root font size and a
+  single-line label, each size renders at its minimum height.
+- Each size's pointer target is at least 24 by 24 CSS px.
+- Enabled `primary`, `secondary`, and `destructive` Buttons cast the
+  `button.shadow` raised shadow; `ghost` and disabled Buttons cast none.
+- Button uses no `clamp()` and no viewport-dependent sizing.
+- The label's Typography `textColor` and icon color match the Button variant
+  and disabled state.
+- Leading and trailing icons appear on the specified sides of the label.
+- A leading icon without `children` renders an icon-only Button; a trailing
+  icon without `children` is unsupported.
+- Icon-only Buttons have an accessible name through `aria-label` or
+  `aria-labelledby`.
+- Decorative icons do not add or replace the Button's accessible name.
+- Button CSS does not override the semantic content color applied to Typography
+  or icons.
+- `ghost` has a transparent background and no visible border in its default
+  state, and hovered and pressed states show token-backed overlay feedback from
+  the shared semantic overlay roles in both themes.
+- A non-disabled `ghost` label uses Typography `textColor="inherit"`, its icons
+  use the inherited `currentColor`, and no icon slot has an independent color.
+- A disabled `ghost` Button uses the `subtle` disabled content color.
+- `ghost` focus-visible state is clearly visible on a transparent background,
+  and its focus ring meets 3:1 against every surface it is used on in light and
+  dark.
+- `ghost` is usable in forced-colors mode, and hovered and pressed show a
+  system-color border or outline in forced-colors mode only.
+- Focus-visible state is visually distinct.
+- `isPending` uses React Aria Components' pending support and a `ProgressBar`;
+  Button adds no live region and does not recreate the pending behavior.
+- `isPending` and `pendingLabel` are provided together, `pendingLabel` has no
+  default, and an empty `pendingLabel` throws a `TypeError`.
+- A pending Button stays focusable and exposes `aria-disabled`, not `disabled`.
+  It does not activate or submit, and its accessible name contains both its own
+  name and `pendingLabel`.
+- The indicator is Spinner with the matching `size` and `arcColor="inherit"`,
+  rendered hidden from assistive technology in the leading icon slot in place of
+  `leadingIcon`. The trailing icon and the label are unchanged.
+- A pending Button keeps its height. Only a Button without a `leadingIcon` gets
+  wider.
+- `isDisabled` overrides `isPending`.
+- Pending adds no Button tokens, and its rotation stops under
+  `prefers-reduced-motion: reduce`.
+- No raw design values appear in component CSS.
+- All documented keyboard behavior is tested.

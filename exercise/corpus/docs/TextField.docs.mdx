@@ -1,0 +1,73 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as TextFieldStories from './TextField.stories'
+
+<Meta of={TextFieldStories} />
+
+# TextField
+
+## Purpose and usage
+
+TextField lets a user enter or edit a single-line text value. Use it for short
+values such as names, email addresses, search terms, telephone numbers, or
+URLs. Choose a dedicated multi-line input for longer text.
+
+## Basic usage
+
+Use a visible label and add a description when users need guidance before
+entering a value.
+
+```tsx
+import { TextField } from '@jbcazaux/robe-ui'
+
+export function EmailAddressField() {
+  return (
+    <TextField
+      label="Email"
+      type="email"
+      description="Use the address associated with your account."
+    />
+  )
+}
+```
+
+<Canvas of={TextFieldStories.Playground} />
+
+## Advanced usage
+
+When a field is invalid and an error message is shown, the message replaces
+the description until the field is valid again or no error content is
+available.
+
+```tsx
+import { TextField } from '@jbcazaux/robe-ui'
+
+export function RequiredEmailField() {
+  return (
+    <TextField
+      label="Email"
+      type="email"
+      isRequired
+      isInvalid
+      validationBehavior="aria"
+      description="Use your account email address."
+      errorMessage="Enter a valid email address."
+    />
+  )
+}
+```
+
+### Text scale and minimum height
+
+All TextField text (label, entered text, placeholder, description, and error
+message) uses the Typography `ui` scale, so its size follows the browser font
+size and page zoom but does not change with the viewport width.
+
+The `textfield.height` token is the Input's **minimum** height. At the default
+root font size and with single-line text the Input renders at that height, and
+it grows (instead of clipping its text) when the text grows, for example with a
+larger browser font size or WCAG 1.4.12 text-spacing overrides.
+
+<Canvas of={TextFieldStories.LargerRootFontSizeExample} />
+
+<Canvas of={TextFieldStories.TextSpacingOverrides} />

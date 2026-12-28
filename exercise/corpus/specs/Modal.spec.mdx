@@ -1,0 +1,756 @@
+# Modal
+
+> Draft component contract, pending approval. The user confirmed visual
+> composition and fade motion; downstream work has not started.
+
+## Component classification
+
+- Participates in HTML forms: **no**. This family provides overlay and dialog
+  semantics, submits no value, and does not render a form. Callers may place a
+  form inside the dialog; that form owns validation and submission.
+- Storybook title: `Components/Modal`. One family story file and one MDX
+  documentation file cover all four public components.
+- Proposed generation-order addition: Modal family at #20 after Menu (#19).
+  Typography (#1) supplies text, Button (#6) supplies example actions and
+  triggers, and Menu (#19) supplies the required controlled example. This
+  proposal does not change `docs/component-generation-order.md` or establish
+  approval of the new step.
+
+## Purpose and implementation foundation
+
+Modal presents content above the application while React Aria blocks outside
+interaction, contains focus, hides outside content from assistive technology,
+and prevents background scrolling. Use installed
+`react-aria-components@1.22.1` primitives `Modal`, `ModalOverlay`, `Dialog`, and
+`DialogTrigger`; do not recreate their interaction or ARIA behavior.
+
+The public family is exactly `Modal`, `Modal.DialogTrigger`, `Modal.Dialog`,
+and `Modal.Overlay`. The compound names wrap the corresponding primitives;
+there are no additional title, body, footer, close, size, or variant APIs.
+Keep each rendered part directly under `src/components/Modal/`, with one
+implementation file per part. The trigger has its own part file as well.
+
+The requested [Modal documentation](https://react-aria.adobe.com/Modal),
+[ModalOverlay API](https://react-aria.adobe.com/Modal#modaloverlay),
+[Dialog API](https://react-aria.adobe.com/Modal#dialog), and
+[controlled example](https://react-aria.adobe.com/Modal#controlled) define the
+composition. The repeated ModalOverlay anchor in the request is interpreted
+as the actual Dialog API for `Modal.Dialog`.
+
+### Verified primitive evidence
+
+The following claims were checked against the installed declarations and
+runtime source, including inherited types, on 2026-11-30:
+
+- `dist/types/src/Modal.d.ts` and `dist/private/Modal.js`: Modal and
+  ModalOverlay both accept `ModalOverlayProps` and forward a ref to a `div`.
+  Standalone Modal creates an outer ModalOverlay and an inner Modal content
+  `div`. Inside an existing ModalOverlay, Modal renders only the content `div`.
+  Modal's ref, DOM props, `className`, children, `onEnter`, and `onExit` belong
+  to that content; explicit Overlay's equivalents belong to the backdrop.
+- `dist/types/src/Dialog.d.ts` and `dist/private/Dialog.js`: Dialog renders a
+  `section`; DialogTrigger adds providers and a press responder without a DOM
+  wrapper and exposes no ref. Dialog's `children` function receives `close`;
+  its `className` accepts a string, not a state function. Modal and Overlay
+  retain both children functions and state-based `className` functions.
+- `DialogProps` inherits public `isEntering` through `AriaDialogProps` in
+  installed `react-aria/dist/types/src/dialog/useDialog.d.ts`. It is present
+  despite not being repeated directly in `Dialog.d.ts`.
+  `react-aria/dist/private/dialog/useDialog.js` checks it before focusing the
+  dialog. No custom interaction adapter or package upgrade is needed.
+- `Modal.js` selects local open state when `isOpen` or `defaultOpen` is
+  supplied, or when there is no DialogTrigger context; otherwise it uses the
+  trigger's state. Closed content unmounts after exit completion; SSR renders
+  no portal content. `isExiting` can retain closed content for external motion.
+- `react-aria/dist/private/overlays/useModalOverlay.js`, `useOverlay.js`, and
+  `Overlay.js` provide scroll prevention, outside hiding/inertness, focus
+  containment/restoration, outside-interaction filtering, and topmost overlay
+  dismissal. Escape is enabled independently of `isDismissable`.
+- `useDialog.js` supplies `role="dialog"` and `tabIndex={-1}` by default. It
+  focuses the section unless a descendant already has focus, associates title
+  and description content, and deliberately does not add `aria-modal` because
+  outside content is hidden through React Aria's overlay system. Do not require
+  `aria-modal="true"` as an implementation test or inject it independently.
+- The current documentation's Modal default-class text repeats
+  `react-aria-ModalOverlay`. Installed source uses `react-aria-Modal` for the
+  content and `react-aria-ModalOverlay` for the backdrop. Use installed source
+  for host behavior and defaults. CSS examples on the documentation site are
+  examples, not approved repository design values.
+
+## Anatomy, composition, and ownership
+
+`Modal.DialogTrigger` contains a pressable trigger followed by standalone
+`Modal`, or explicit `Modal.Overlay` containing `Modal`. Put `Modal.Dialog`
+inside the modal content to supply the accessible dialog. It contains
+caller-composed heading, optional description, arbitrary content, and actions.
+Visible text uses shared Typography. A React Aria `Heading slot="title"` or
+`Text slot="description"` may wrap Typography when automatic slot association
+is needed; these primitives are not added as Modal compound exports. Explicit
+IDs and `aria-labelledby`/`aria-describedby` also work with Typography directly.
+
+| Composition                                                    | Open-state owner                                                                   | Dismissal, portal, and external entering/exiting props | Styling, DOM props, ref, and callbacks                                            |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| DialogTrigger with standalone Modal                            | DialogTrigger unless Modal explicitly supplies `isOpen` or `defaultOpen`           | Modal forwards these to its automatic overlay          | Modal targets the content `div`; the backdrop gets built-in family styling        |
+| Standalone controlled/uncontrolled Modal without DialogTrigger | Modal's automatic overlay                                                          | Modal                                                  | Modal targets the content `div`                                                   |
+| Explicit Overlay containing Modal                              | Overlay, or DialogTrigger when Overlay supplies neither `isOpen` nor `defaultOpen` | Overlay                                                | Overlay targets the backdrop; Modal targets content; Dialog targets the `section` |
+
+Use one owner for open state. In a trigger composition, put `isOpen`,
+`defaultOpen`, and `onOpenChange` together on DialogTrigger. When its state is
+inherited, an `onOpenChange` supplied only on Overlay does not observe the
+trigger's changes and causes a development warning. An explicit `isOpen` or
+`defaultOpen` on Overlay deliberately selects local state instead of trigger
+state; the trigger no longer controls that overlay. Do not present this as a
+recommended example.
+
+With explicit Overlay, put open state, dismissal flags, outside filtering,
+`isEntering`, `isExiting`, and portal destination on Overlay rather than its
+child Modal. These remain accepted Modal props because the requested surface
+matches the primitive, but they do not create an independent overlay owner
+when Modal already has one. Installed source warns about misplaced owner
+props when a child Modal also receives open-state props. `onEnter`/`onExit`
+are the exception: each part's callbacks target its own DOM element.
+
+Standalone Modal creates its backdrop automatically. Explicit Overlay exposes
+that backdrop for its own classes, DOM handlers, ref, and motion callbacks;
+it must not create a second backdrop around its child Modal. Use exactly one
+Modal content host per Overlay. Open a nested modal using a nested
+DialogTrigger and its own Overlay/Modal composition, with independent state.
+
+## Visual intent
+
+The user-confirmed default is a dimmed backdrop and a centered panel, constrained to
+the available viewport, with content-driven height and internal scrolling for
+long content. Callers compose the header, body, and actions. This proposal
+does not introduce a fixed header/footer, automatic close icon, size scale,
+placement prop, or content truncation. The user confirmed this composition on
+2026-11-30; the complete specification still requires approval.
+
+The user selected fade entrance and exit for both backdrop and panel. There
+is no scale or translation effect. Duration, easing, and opacity endpoints are
+resolved during token authoring; no physical values are chosen here. Under
+`prefers-reduced-motion: reduce`, opening and closing are immediate without
+decorative animation. External animation callbacks remain available and must
+honor reduced motion as described below.
+
+No Modal-specific size or visual variant is established. Token authoring must
+resolve panel geometry, spacing, and surface treatment from this confirmed
+visual intent after specification approval. The family must remain usable with
+long content, enlarged text, a narrow viewport, and an on-screen keyboard.
+
+## States and behavior
+
+- The overlay starts closed unless its owner specifies `defaultOpen` or
+  controlled `isOpen`. `isOpen` wins over `defaultOpen` on the same owner.
+  Controlled changes request `onOpenChange(nextOpen)`; the caller must update
+  `isOpen`. Uncontrolled state starts from `defaultOpen` and then follows
+  primitive state changes. Do not switch ownership while mounted.
+- Default outside dismissal is off (`isDismissable=false`); Escape dismissal
+  is on (`isKeyboardDismissDisabled=false`). With outside dismissal enabled,
+  `shouldCloseOnInteractOutside(element)` can veto a particular target. Returning
+  true does not enable outside dismissal when `isDismissable` is false, and
+  this callback does not veto Escape or explicit close actions.
+- React Aria manages only the topmost eligible overlay on Escape or an outside
+  interaction. A nested Menu or dialog must not accidentally close its parent.
+  A press beginning inside the modal and ending outside must retain the
+  primitive's interaction semantics; do not add a backdrop click handler that
+  bypasses them. Pressing content or scrolling content is not outside dismissal.
+- `Modal.Dialog` render-function `close`, Modal/Overlay render-state
+  `state.close()`, and a React Aria-compatible `Button slot="close"` request
+  closure. They still work when keyboard and outside dismissal are disabled.
+  Such a dialog needs a reachable explicit close or completion action. The
+  family does not invent labels or business logic for these controls.
+- Entering/exiting data attributes and render values come from React Aria.
+  `isEntering`/`isExiting` are external state hints, not open-state setters.
+  On standalone Modal, these hints are forwarded to the automatic Overlay;
+  content's own entering value is detected from its own animation. Overlay's
+  entering value combines its animation and external hint. Content and
+  backdrop share exit retention, while their entry callbacks are independent.
+  `Modal.Dialog isEntering` independently postpones its initial focus until
+  false; it is not a new public open-state owner and must eventually complete.
+- `onEnter(element)` and `onExit(element)` may return promises to coordinate
+  external animations. Overlay and Modal each target their own element. Exit
+  waits for the applicable backdrop/content animation completion before
+  unmounting. Do not add manual timers or unmount while an exit is pending.
+  Consumer callbacks must settle, including under reduced motion and when an
+  animation is canceled, so focus restoration cannot be stranded.
+- The default portal destination is `document.body`, subject to an ancestor
+  React Aria `UNSAFE_PortalProvider`. The exposed deprecated
+  `UNSTABLE_portalContainer` explicitly selects a container. Document this as
+  an advanced integration with React Aria's caveat about destination-dependent
+  behavior; verify focus, outside hiding, layering, and scroll lock there.
+  A portal changes DOM ancestry: forms and CSS inheritance must be arranged in
+  the portal content, not assumed from the trigger's DOM ancestors.
+- Closing unmounts content after exit; reopening remounts it. Consumers needing
+  persistent field values keep them in application state. Modal does not
+  submit a form, prevent a valid submit, or decide when a successful action
+  closes it. Use `type="button"` for close actions within forms; submit actions
+  and FieldError associations belong to the composed form components.
+- There is no family-level disabled, read-only, selected, invalid, or pending
+  state. A disabled trigger follows its own primitive and cannot open by
+  activation. Disabled controls inside the dialog follow their own contracts.
+- Use logical layout properties and preserve DOM reading order in LTR and RTL.
+  Do not reverse action order or create a keyboard arrow-navigation model for
+  ordinary dialog content. No native margin, padding, or border reset is
+  specified for these `div`/`section` hosts; verify a real reset before adding it.
+
+## Accessibility and content boundaries
+
+- Every Dialog needs a meaningful accessible name through a title slot,
+  `aria-labelledby`, or `aria-label`. The title slot takes precedence over the
+  trigger's fallback name; explicit Dialog labeling follows the primitive.
+  Prefer a visible heading. A trigger fallback is supported by React Aria but
+  does not replace clear content guidance. Localize all caller-provided text.
+- `role` is `dialog` by default; `alertdialog` is available for an interruption
+  needing prompt attention. Supply an accessible description for alertdialog.
+  Installed useDialog associates `Text slot="description"` automatically for
+  alertdialog; for ordinary dialog, set `aria-describedby` explicitly when a
+  concise description is useful. Avoid describing a dialog with its entire
+  long or structurally complex body.
+- Focus moves to the Dialog section unless a descendant already has focus
+  (for example through its supported `autoFocus`). The section has primitive
+  `tabIndex=-1` rather than an extra sequential tab stop. Tab and Shift+Tab
+  cycle within the active modal's eligible controls. React Aria restores
+  focus when the overlay closes; verify the originating trigger remains a
+  sensible destination, including a Menu action whose item unmounts on close.
+- Enter/Space operate the pressable trigger and focused controls according to
+  their own semantics. Escape requests topmost overlay closure unless disabled.
+  The modal itself has no arrow-key, typeahead, or selection behavior. Do not
+  add global key handlers that interfere with a nested widget or a form.
+- Background interaction and assistive-technology navigation are blocked by
+  React Aria while open; nested overlays keep only the active layer exposed
+  as appropriate. Restore outside visibility/inertness and scrolling on close.
+  With `isDismissable`, preserve React Aria's visually hidden dismiss button;
+  it supplements rather than replaces the visible close action in examples.
+- Plain content and headings use shared Typography with its `fluid` default;
+  action/field labels use their existing components' `scale="ui"` contract.
+  Modal defines no text strings or typography tokens. Do not automatically
+  wrap arbitrary children in Typography or change their element semantics.
+- No content or only optional content: the primitive accepts absent/null
+  children without an invented fallback. An intentionally rendered empty
+  Dialog still needs an accessible name and a usable exit path; an unnamed
+  empty Dialog is invalid usage. One control remains reachable; many controls
+  remain in DOM order and keyboard accessible.
+- Long text wraps without clipping, long unbroken content must not push the
+  panel beyond the viewport, and large child content must have an accessible
+  scroll/containment strategy. The panel stays centered and contained; long
+  dialog content scrolls internally. Test small viewport,
+  zoom, enlarged text, text spacing, and mobile keyboard conditions. Keep
+  headings, focused controls, and closing actions reachable while scrolling.
+- Apply the shared focus indicator to keyboard-style focus, including the
+  section when it receives visible focus and each composed control according
+  to its own contract. Do not clip focus rings at panel/scroll boundaries.
+  Validate contrast on the actual panel surface in both themes, and preserve
+  boundaries, readable text, and focus in forced-colors mode.
+
+## Public API
+
+The compound API exports `Modal.DialogTrigger`, `Modal.Overlay`,
+`Modal.Dialog`, and the standalone `Modal` wrapper.
+
+- `Modal.DialogTriggerProps` is React Aria Components 1.22.1's
+  `DialogTriggerProps` from `react-aria-components`, unchanged. The wrapper
+  passes its full prop object and children to `DialogTrigger`.
+- `ModalProps` and `ModalOverlayProps` derive from the installed
+  `ModalOverlayProps` with
+  `Omit<ModalOverlayProps, 'style' | 'render' | 'UNSTABLE_deferUntilEntered' | 'UNSTABLE_overrideFocus'>`, then add `ModalDataAttributes` and a typed div ref.
+  The standalone Modal forwards the same overlay API to React Aria's Modal.
+- `ModalDialogProps` derives from React Aria's `DialogProps` with
+  `Omit<DialogProps, 'style' | 'render' | 'UNSTABLE_overrideFocus'>`, then adds
+  `ModalDataAttributes` and a typed element ref.
+
+All other props from those upstream types keep their original types. The
+wrappers do not redeclare or enumerate inherited state, dismissal, naming,
+DOM, or event props. At runtime, the shared allowlist retains children,
+className, ref, slot, direction/language and host state attributes, standard
+DOM event handlers, and `data-*`. The overlay allowlist also retains its open,
+dismissal, transition, and portal props; the dialog allowlist retains its id,
+role, entering state, and accessible naming/description props. Other values
+passed past the types are filtered out. `className` keeps the upstream type and
+is merged with the required structural styles.
+
+### Modal and Modal.Overlay
+
+| Prop     | Type                                       | Default | Description                                                    |
+| -------- | ------------------------------------------ | ------- | -------------------------------------------------------------- |
+| `ref`    | `React.Ref<HTMLDivElement>`                | none    | References the standalone Modal panel or Overlay backdrop div. |
+| `data-*` | `string \| number \| boolean \| undefined` | none    | Adds consumer data attributes to the Modal or Overlay host.    |
+
+### Modal.DialogTrigger
+
+The complete unchanged `DialogTriggerProps` surface is accepted and forwarded;
+there are no added or redefined props.
+
+### Modal.Dialog
+
+| Prop     | Type                                       | Default | Description                                       |
+| -------- | ------------------------------------------ | ------- | ------------------------------------------------- |
+| `ref`    | `React.Ref<HTMLElement>`                   | none    | References the rendered dialog section.           |
+| `data-*` | `string \| number \| boolean \| undefined` | none    | Adds consumer data attributes to the dialog host. |
+
+## Proposed API examples
+
+The documentation **and Storybook** must each contain both complete examples
+below. They use existing design-system Button, Menu, and Typography APIs.
+Explicit IDs demonstrate accessible naming without adding title/description
+compound exports; reusable examples generate their IDs with React `useId`.
+
+### DialogTrigger-triggered modal
+
+```tsx
+import { useId } from 'react'
+import { Button, Modal, Typography } from '@jbcazaux/robe-ui'
+
+function TriggeredModal() {
+  const titleId = useId()
+  const descriptionId = useId()
+
+  return (
+    <Modal.DialogTrigger>
+      <Button>Read notice</Button>
+      <Modal>
+        <Modal.Dialog
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+        >
+          {({ close }) => (
+            <>
+              <Typography elementType="h2" variant="title" id={titleId}>
+                Notice
+              </Typography>
+              <Typography elementType="p" id={descriptionId}>
+                Review this information before continuing.
+              </Typography>
+              <Button type="button" onPress={close}>
+                Close
+              </Button>
+            </>
+          )}
+        </Modal.Dialog>
+      </Modal>
+    </Modal.DialogTrigger>
+  )
+}
+```
+
+This example uses default dismissal: Escape closes; clicking the backdrop
+does not. The explicit Close action remains available. A separate example
+demonstrates a `Button slot="close"` and automatic title-slot association
+with React Aria Heading containing Typography.
+
+### Controlled modal opened from a Menu action
+
+```tsx
+import { useId, useState } from 'react'
+import { Button, Menu, Modal, Typography } from '@jbcazaux/robe-ui'
+
+function MenuControlledModal() {
+  const [isOpen, setOpen] = useState(false)
+  const titleId = useId()
+  const descriptionId = useId()
+
+  return (
+    <>
+      <Menu.Trigger>
+        <Button>Actions</Button>
+        <Menu aria-label="Actions">
+          <Menu.Item
+            id="open-notice"
+            label="Open notice"
+            onAction={() => setOpen(true)}
+          />
+        </Menu>
+      </Menu.Trigger>
+      <Modal isDismissable isOpen={isOpen} onOpenChange={setOpen}>
+        <Modal.Dialog
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+        >
+          {({ close }) => (
+            <>
+              <Typography elementType="h2" variant="title" id={titleId}>
+                Notice
+              </Typography>
+              <Typography elementType="p" id={descriptionId}>
+                Click outside, press Escape, or use Close to dismiss this
+                notice.
+              </Typography>
+              <Button type="button" onPress={close}>
+                Close
+              </Button>
+            </>
+          )}
+        </Modal.Dialog>
+      </Modal>
+    </>
+  )
+}
+```
+
+Keep the controlled Modal outside the Menu tree so Menu closure does not
+unmount it. Verify that focus enters the modal after Menu action activation
+and returns to a sensible surviving control (the Actions trigger) after
+closure, with no transient Menu focus restoration stealing active modal focus.
+
+### Explicit backdrop customization and render state
+
+```tsx
+<Modal.DialogTrigger defaultOpen onOpenChange={reportOpenChange}>
+  <Button>Review</Button>
+  <Modal.Overlay
+    isDismissable
+    className={({ isEntering }) =>
+      isEntering ? 'review-backdrop-entering' : 'review-backdrop'
+    }
+  >
+    <Modal
+      className={({ isExiting }) =>
+        isExiting ? 'review-panel-exiting' : 'review-panel'
+      }
+    >
+      {({ state }) => (
+        <Modal.Dialog aria-label="Review">
+          <Typography elementType="p">Review the current selection.</Typography>
+          <Button type="button" onPress={() => state.close()}>
+            Done
+          </Button>
+        </Modal.Dialog>
+      )}
+    </Modal>
+  </Modal.Overlay>
+</Modal.DialogTrigger>
+```
+
+Class names are consumer customization examples; they do not establish any
+animation or design value. Overlay owns dismissal; DialogTrigger owns open
+state. Provide separate advanced documentation for `onEnter`/`onExit` and a
+custom portal container, including callback element targets and limitations.
+
+## Token contract
+
+The following 16 aliases in `tokens/components.json` are the approved Modal
+tokens, as restyled with the design token set on 2026-12-07. The user confirmed that the panel
+fills the available viewport width up to a 640px cap; this does not introduce
+a size prop, size variants, or breakpoints. Other measurements and treatments
+below remain proposed values for that review.
+
+| Owner             | Component token                 | Alias                     | Resolved value or theme mapping                                                                         |
+| ----------------- | ------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Overlay           | `modal.overlay.background`      | `colors.scrim`            | Light neutral 950 (`#0c0e14`) at 40%; dark black at 60%                                                 |
+| Overlay           | `modal.overlay.backdrop-blur`   | `scrim.blur`              | 4px blur of the page behind the backdrop, without a reduced transparency preference                     |
+| Overlay           | `modal.overlay.inset`           | `dimensions.md`           | 16px minimum viewport clearance on every side                                                           |
+| Modal             | `modal.panel.background`        | `colors.surface.elevated` | Light `#ffffff`; dark `#1b1e26`                                                                         |
+| Modal             | `modal.panel.border-color`      | `colors.border.default`   | `#868a97` in both themes                                                                                |
+| Modal             | `modal.panel.border-width`      | `borders.sm`              | 1px                                                                                                     |
+| Modal             | `modal.panel.radius`            | `radius.surface.lg`       | 16px                                                                                                    |
+| Modal             | `modal.panel.shadow`            | `shadow.overlay`          | Two layers: 0 8px 16px 0 and 0 24px 64px 0; light neutral 950 at 12% and 16%, dark black at 48% and 60% |
+| Modal             | `modal.panel.max-width`         | `size.content.md`         | 640px cap on the panel border box                                                                       |
+| Modal/Dialog      | `modal.panel.padding`           | `dimensions.lg`           | 24px total content inset inside the panel border                                                        |
+| Dialog            | `modal.dialog.gap`              | `dimensions.md`           | 16px between present caller-composed direct regions                                                     |
+| Overlay and Modal | `modal.motion.enter.duration`   | `motion.enter.duration`   | 200ms                                                                                                   |
+| Overlay and Modal | `modal.motion.enter.easing`     | `motion.enter.easing`     | `cubic-bezier(0, 0, 0.2, 1)`                                                                            |
+| Overlay and Modal | `modal.motion.exit.duration`    | `motion.exit.duration`    | 150ms                                                                                                   |
+| Overlay and Modal | `modal.motion.exit.easing`      | `motion.exit.easing`      | `cubic-bezier(0.4, 0, 1, 1)`                                                                            |
+| Overlay and Modal | `modal.motion.reduced.duration` | `motion.reduced.duration` | 0ms; remove decorative animations                                                                       |
+
+Generated custom properties follow these paths, for example
+`--modal-panel-max-width` and `--modal-motion-enter-duration`. Consume the
+component aliases rather than reaching into another component's namespace.
+The backdrop aliases the shared `colors.scrim` role, and its blur the shared
+`scrim.blur` role. The radius aliases the shared large-surface role
+`radius.surface.lg` rather than an interactive-control role, and the shared
+`shadow.overlay` role, meant for surfaces above a scrim, supplies elevation.
+The panel border is the shared opaque `colors.border.default`, not the
+decorative glass hairline, because the panel boundary must keep 3:1 (see
+Contrast review).
+
+The backdrop blurs the page behind it with `modal.overlay.backdrop-blur` only
+under `prefers-reduced-transparency: no-preference`; with a reduced
+transparency preference it only dims. The panel stays opaque in every mode and
+never blurs what is behind it.
+
+### Ownership and containment
+
+Overlay owns the backdrop, centering, and viewport inset. Its automatic
+counterpart in standalone Modal uses the same treatment. The panel fills the
+available inline size inside twice `modal.overlay.inset`, capped by
+`modal.panel.max-width`, with border-box sizing. Height remains content-driven
+and capped by the available viewport block size minus twice the inset; use
+the available viewport dimensions when an on-screen keyboard changes them.
+These are structural containment calculations, not additional fixed-height
+tokens or application layout tiers.
+
+Modal alone owns the panel surface, border, radius, shadow, and total content
+inset budget. Dialog owns internal scrolling and the gap between its direct
+caller-composed regions. Do not duplicate the full padding or panel treatment
+on both elements. Allocate the shared focus clearance
+`focus.ring.width + focus.ring.offset` (currently 4px) from the 24px inset
+budget to Dialog's scroll padding, leaving the remainder (currently 20px) as
+Modal's inner padding. This preserves the total 24px content inset, keeps the
+Dialog's outward outline on the elevated panel surface, and leaves clearance
+inside the scrolling edges for descendant focus rings. The scroll container
+must shrink within the height cap; do not turn the caller's regions into fixed
+header/footer parts. Omitted regions create no empty gaps. Long-content,
+narrow-viewport, nested-overlay, RTL, enlarged-text, and keyboard-focus checks
+must verify this allocation in the browser.
+
+### Fade endpoints and shared roles
+
+For both backdrop and panel, entering fades from fully hidden opacity `0` to
+fully visible opacity `1`; exiting reverses those endpoints. The backdrop's
+color alpha (40% light, 60% dark) remains part of
+`modal.overlay.background`, independent of element opacity. The proposed endpoint resolution treats `0` and `1` as
+structural hidden/visible bounds, not adjustable partial-opacity design
+values. It intentionally adds no raw opacity tokens or aliases to unrelated
+iteration-count tokens. This interpretation is part of the pending token
+approval; a request for reusable opacity tokens requires a separate shared
+foundation task because no such primitives currently exist. There is no scale
+or translation. Reduced motion removes the fades and completes opening and
+closing immediately, including the animation completion contract.
+
+DialogTrigger needs no component visual tokens because it renders no DOM
+host. Typography alone supplies text styles; Modal defines no typography or
+content-color API. Use `colors.focus.ring`, `focus.ring.width`, and
+`focus.ring.offset` directly for keyboard-style focus; add no Modal focus-ring
+aliases. Composed controls own hover, pressed, selected, and disabled states.
+Do not add viewport-layout tokens. Forced-colors mode must retain visible
+panel boundaries and focus using the shared accessibility treatment rather
+than depending on the shadow or translucent backdrop.
+
+### Contrast review
+
+Ratios below are calculated from the resolved sRGB tokens on the actual
+elevated panel surface, listed as light / dark:
+
+| Pair                               | Contrast          | Result                                      |
+| ---------------------------------- | ----------------- | ------------------------------------------- |
+| `colors.content.primary` / panel   | 18.07:1 / 15.71:1 | Passes 4.5:1 normal text                    |
+| `colors.content.secondary` / panel | 7.32:1 / 11.45:1  | Passes 4.5:1 normal text                    |
+| Panel border / panel               | 3.44:1 / 4.84:1   | Passes 3:1 essential boundary               |
+| `colors.focus.ring` / panel        | 5.92:1 / 8.67:1   | Passes 3:1 when surrounded by panel surface |
+| `colors.content.subtle` / panel    | 5.09:1 / 6.71:1   | Passes 4.5:1 normal text                    |
+
+Backdrop-dependent checks are conditional. Over the non-inverse semantic
+surfaces, the light panel contrasts only 2.65:1–2.95:1 against the dimmed
+application, so in light the border against the panel carries the boundary;
+the dark panel border contrasts 5.68:1–5.88:1 against it. Arbitrary
+underlying imagery, custom application colors, nested backdrops, and
+intermediate fade frames are not covered by those ranges. The light focus ring
+against those dimmed surfaces is only 2.01:1–2.24:1, below 3:1:
+its placement on the elevated panel surface is mandatory, not an optional
+styling preference. Do not report focus on the translucent backdrop as
+passing. Browser validation must confirm focus-ring containment and
+forced-colors visibility; no shared color is changed to conceal a failure.
+
+## Required stories and checks
+
+- `Components/Modal` contains the triggered and Menu-controlled examples in
+  both the story file and MDX documentation. Their interaction checks open,
+  read/name the dialog, close through the shown paths, and assert focus return.
+- Cover controlled/uncontrolled trigger and standalone modes, `defaultOpen`,
+  explicit Overlay composition with distinct backdrop/content refs, classes
+  and event targets, title-slot and explicit naming, optional description,
+  alertdialog, and string/function children and Modal/Overlay classes.
+- Exercise the dismissal matrix: default backdrop retention and Escape close;
+  outside-enabled close; filtered outside targets; keyboard-disabled retention;
+  both dismissal methods disabled with a reachable explicit Close action;
+  controlled close requests that do not close until the caller updates state.
+- Verify initial section focus, descendant autoFocus, deferred Dialog focus
+  using `isEntering`, Tab/Shift+Tab containment, Enter/Space trigger activation,
+  Escape, section/control focus-visible rings with `expectFocusRing`, and no
+  focus-induced geometry shift. Test LTR and RTL and focus restoration when
+  a Menu action unmounts. Cover a disabled trigger and one focusable child.
+- Verify background inertness/assistive-technology hiding and scroll lock,
+  cleanup after close/unmount, nested dialog/Menu layering and topmost
+  dismissal, and inside-to-outside pointer gestures. Do not replace primitive
+  behavior with document-level handlers to make tests pass.
+- Cover absent/null content as a primitive boundary without invented fallback,
+  named content-only dialog with a close path, optional title/description/
+  action regions, long text, unbroken text, many controls, large text/text
+  spacing, narrow and short viewports, zoom, and mobile keyboard constraints.
+  Avoid treating an inaccessible unnamed empty Dialog as a valid story.
+- Add identifiable browser geometry assertions for Modal, Overlay, and Dialog
+  to the component layout coverage registry. Verify backdrop viewport coverage,
+  panel containment and approved alignment, title/body/action order, spacing,
+  long-content scrolling, focused-control and focus-ring containment, RTL,
+  and the lack of doubled panel decoration in explicit Overlay composition.
+  Reuse `src/test/layout-geometry.ts`; visibility alone is insufficient.
+- Verify that the backdrop blurs the page by `modal.overlay.backdrop-blur`
+  (4px) on the automatic and explicit Overlay without a reduced transparency
+  preference and only dims with `prefers-reduced-transparency: reduce`, and
+  that the panel never blurs. Verify the panel border, background, radius
+  (16px), shadow, and backdrop color against the resolved tokens in both
+  themes, with the border at 3:1 or more against the panel.
+- Verify entering/exiting data and render states, callback element targets and
+  promise completion on Modal versus Overlay, delayed exit unmount, closed
+  unmount/remount state behavior, and the approved reduced-motion treatment.
+  Custom portal tests cover explicit destination and default/provider behavior.
+- Type-check the exhaustive API, including inherited Dialog.isEntering, event
+  callbacks, refs, state functions, slot/null, and deprecated portal input.
+  Reject style/render on all three rendered parts, className functions on
+  Dialog, ref/DOM props on DialogTrigger, and unsupported inherited attributes.
+  Check runtime exclusion without breaking function-valued children/classes.
+- Run accessibility checks for every story, contrast/forced-colors checks on
+  actual surfaces in both themes, approved Penpot-to-browser composition
+  review, and all implementation-phase checks required by the shared standard.
+  Run `npm run lint` and `npm run format:check` during this specification phase.
+  Report environment-limited checks separately from passes; no visual
+  regression, Storybook, or implementation test result is claimed in this draft.
+
+## Acceptance criteria
+
+- The approved surface includes exactly the requested compound names and
+  primitive public props, except named style/render exclusions and private
+  internals. Defaults and ownership match installed 1.22.1, including automatic
+  Overlay composition, Dialog's inherited entering prop, and class/child functions.
+- Dialog-triggered and Menu-controlled usage are documented and exercised in
+  Storybook with accessible names, keyboard operation, correct modal focus,
+  and reliable dismissal/return focus.
+- The user-confirmed visual composition and fade-only motion are reflected in
+  the approved specification before token authoring; approved roles, later token mappings, Penpot composition, implementation,
+  and browser geometry agree. Long content and reduced motion remain usable.
+- Implementation and independent validation follow the repository workflow
+  after their gates; the shared authoring standard remains normative.
+
+## Workflow status
+
+Specification created and **approved by the user on 2026-11-30**. The user
+confirmed the dimmed backdrop, centered viewport-contained panel, content-driven
+height, internal long-content scrolling, caller-composed header/body/actions,
+and fade motion for backdrop and panel on 2026-11-30. No material visual or
+behavior choice remains unresolved. The user also approved adding Modal as
+generation-order step #20 after Menu. The user confirmed viewport-constrained
+capped sizing up to 640px on 2026-11-30. The user explicitly approved the
+15-token set on 2026-11-30: black 48% backdrop; 16px viewport
+inset; elevated panel surface, secondary-content border at 1px, 8px radius,
+floating shadow, 640px maximum width, 24px padding, and 16px content gap;
+200ms enter and 150ms exit fades with immediate reduced motion. The proposal
+also treats opacity 0 and 1 as structural hidden/visible fade bounds. Token
+build, both-theme alias resolution,
+lint, and format checks passed; lint reports eight existing warnings. The Token
+contract records passing primary/secondary text, border, and focus pairings,
+plus the dark subtle-text and backdrop-adjacent focus limitations.
+
+Penpot token synchronization passed on 2026-11-30 after the user reconnected
+`02 - Components` (`3be9e5e1-190f-8090-8008-8127e7be898f`). Ten representable
+Modal tokens were created; no tokens were updated, replaced, or deleted. All
+seven managed catalogs match the translator by name, type, value, and
+description: 671 representable tokens, with 661 preexisting token IDs and data
+preserved. All 639 active tokens resolve in each theme, including 12 typography
+composites and three shadow tokens. Stored aliases preserve shadow alpha
+(0.16 light, 0.48 dark) and the black 0.48 backdrop. All 44 explicit exclusions,
+including the five Modal duration/easing aliases, are absent from the
+destination and were left untouched. Theme IDs and exact set memberships are
+preserved; light is active. `modal.overlay.inset` and `modal.panel.max-width`
+remain generic Penpot dimensions under the approved adapter. The initial
+read-only timeout attempt made no mutations.
+
+Penpot composition authored on 2026-11-30 in the same file, page `Modal`
+(`c5482bea-c5df-8067-8009-0645d6ad0db5`): reusable component
+`07416efe-b759-8034-8009-0657b79ed35f`, main
+`07416efe-b759-8034-8009-06579383c206`, review board
+`07416efe-b759-8034-8009-065793698478`. The main and five linked review copies
+cover a named notice, long content, narrow viewport, RTL, caller-control focus,
+and section focus. All 17 visible text shapes retain Typography links; caller
+CloseButton actions retain their default/focus-visible component links. No
+child assets or public variants were added. Backdrop, panel surface, inner
+border, radii, shadow, Dialog gap, and section focus bindings were verified.
+Measured content inset is 24px (20px plus 4px), gaps are 16px, panel widths are
+640px in an 800px viewport and 344px in a 376px viewport, and long-content
+height is 408px in a 440px viewport. Focus ancestors do not clip. Final light
+and dark previews under `build/penpot/Modal/` were visually inspected by the
+author and coordinator, including corrected wrapping and RTL. Light is active.
+
+Accepted-for-review Penpot approximations: fluid text uses the existing
+minimum-endpoint instances; static frames illustrate content sizing and scroll
+at start; outer strokes approximate CSS outlines without the exact offset.
+Inset, width cap, and derived padding use measured source-role recipes because
+the API cannot bind those constraints directly. Motion remains repository-only.
+Examples use linked caller-provided CloseButton actions to preserve Typography
+composition without modifying existing Button assets. The user explicitly
+approved this Penpot design and its documented approximations on 2026-11-30.
+React implementation is authored and browser comparison is recorded below.
+Independent validation round 1 returned `FAIL` with blocking `fix` findings.
+A fresh implementation fix round is complete. Independent validation round 2
+returned `FAIL` with blocking `fix` findings while all runnable gates passed.
+The coordinator consolidated both rounds against the approved contract and
+current source, tests, and stories. The second fresh fix round is complete.
+Independent validation round 3 returned `FAIL` with three blocking `fix`
+findings and one advisory, while all runnable gates had passing executions.
+The final user-authorized fix cycle added a browser wheel-scroll assertion for
+long Dialog content; the `overflow: auto` to `hidden` mutation fails that test.
+Independent validation round 7 returned `PASS` with no blocking or advisory
+findings. All runnable gates passed. The user confirmed that the visual gate
+remains `SKIPPED_ENV`; `sh` and Docker are unavailable, both visual references
+are absent, and no visual pass is claimed.
+
+Implementation browser comparison completed: rendered explicit-overlay,
+long-content, narrow, RTL, and section-focus cases in both themes were
+inspected against the review board. Observed panel geometry, surface, and
+focus containment match the approved relationships. Browser titles use the
+shared Typography serif tokens; the existing linked Penpot title asset appears
+sans. Browser examples use caller-provided Button regions, which stretch as
+direct Dialog children, while Penpot examples use caller-aligned CloseButton
+content. These observed differences are recorded for review; Typography and
+existing control assets were not overridden to imitate the other renderer.
+Comparison images are under `build/modal/`; live Storybook is available at
+`http://127.0.0.1:6006/`.
+
+Implementation checks on 2026-11-30: typecheck, ESLint (eight existing
+warnings), Stylelint, Prettier, full Storybook tests (253 tests including ten
+Modal stories), Storybook build, library build, and package exports (23 targets)
+passed. Early ordinary full-unit failures were retained separately from the
+passing one-worker diagnostic. Public API type probes passed; 21 representative
+initial implementation mutations were caught
+and originals were restored byte-identically. Ref, modality, portal, and nested
+contracts have tests but were not independently mutation-probed in that phase.
+Evidence and twelve browser comparison images are under `build/modal/`.
+
+Fix-round verification: typecheck, ESLint (eight existing warnings), Stylelint,
+Prettier, focused Modal tests (33), the ordinary default-worker full unit suite
+(1,138 tests in 32 files), full Storybook tests (253 in 24 files), Storybook
+build, library build, and all 23 package export targets passed. The fix round
+changed only Modal, CloseButton, and Toast test files; 12 negative mutation
+probes were caught and originals restored byte-identically. An initial
+Storybook run and a Carousel-only diagnostic failed the existing Loop settling
+check; the unchanged full Storybook retry passed. All actual results are
+retained under `build/modal/fix-gates/` and related ignored evidence. No Carousel
+or product-source changes were made in the fix round.
+
+Second fix-round verification: all ten runnable gates passed on their first
+run, including 40 focused Modal tests, the ordinary default-worker full unit
+suite (1,146 tests in 32 files), 253 Storybook tests, both builds, and 23 package
+export targets. ESLint retains eight existing warnings. All 20 targeted
+mutation probes were caught and production-source originals restored
+SHA256-identically. This round changed only Modal and Toast tests; its evidence
+is under `build/modal/fix2/`.
+
+Visual-regression prerequisites checked on 2026-11-30: neither `sh` nor Docker
+is available in this session. Visual execution is `SKIPPED_ENV` under the
+workflow's authorized skip rule; no baselines may be created or claimed as
+passing. Browser interaction/accessibility tests, geometry assertions, and
+Penpot comparison remain required.
+
+Visual regression run on 2026-11-30, with `sh` and Docker available: the visual
+gate is `PASS`. `Modal.test.visual.tsx` captures the overlay over an
+application page in both themes: an explicit-Overlay notice, a title-slot
+alertdialog in the automatic Overlay, capped long content scrolling internally,
+a narrow viewport wrapping unbroken text, a nested modal with its own Overlay,
+the focus-visible Dialog, a focused control at the scroll edge, 200% root font
+size, a text-spacing override, and RTL, plus forced-colors panel boundary and
+Dialog focus. Its 22 baselines were reviewed and committed, and the full
+`npm run test:visual` suite (462 tests) passed against them.
+
+Specification checks: `npm run lint` passed with no errors and eight existing
+warnings in Menu, TagGroup, and Tag; `npm run format:check` passed.
+
+Design token set restyle on 2026-12-07: the backdrop moved to the shared
+`colors.scrim` (neutral 950 at 40% light, black at 60% dark) with a new 4px
+`modal.overlay.backdrop-blur` under no reduced transparency preference; the
+panel radius to `radius.surface.lg` (16px); the shadow to `shadow.overlay`;
+and the panel border to `colors.border.default`. A glass hairline border was
+tried first and rejected because it measured 1.18:1 light and 1.44:1 dark
+against the panel, below the 3:1 essential boundary; the shared test
+`contrastRatio` helper ignored alpha at the time and reported it as passing,
+and now composites a translucent foreground over its background. The Contrast
+review was measured again on the new palette. Unit tests cover the new values
+and the backdrop blur in both reduced transparency modes.

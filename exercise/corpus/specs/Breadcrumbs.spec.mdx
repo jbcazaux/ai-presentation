@@ -1,0 +1,752 @@
+# Breadcrumbs
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Breadcrumbs`
+
+## Purpose
+
+Breadcrumbs shows the ordered path from a broader location to the current page
+or resource. Earlier items navigate to their locations; the final item identifies
+the current location. The component supports explicit `Breadcrumb` children and
+a concise `items` array. Both forms have the same rendered behavior.
+
+## Implementation foundation
+
+Render a native, labelled `<nav>` as the design-system root and compose React
+Aria Components 1.22.1 `Breadcrumbs`, `Breadcrumb`, and `Link` inside it. Use
+React Aria Components `Button` for the inline overflow control. React
+Aria `Breadcrumbs` renders an `ol`; each `Breadcrumb` renders an `li` and
+provides current and disabled state to its nested `Link`. The design-system
+`Breadcrumb` composes that `Link` for its item content. The final item is
+current by list position, receives `aria-current="page"`, and is disabled by
+React Aria. React Aria `Link` renders an anchor only when it has an `href` and is
+enabled; it renders a non-navigable `span` otherwise. A final item should omit
+`href`, even though React Aria would suppress navigation if one were supplied.
+
+The `items` convenience form expands its array, in order, to the same React
+Aria `Breadcrumb` and `Link` composition as explicit children. Each item in
+either form may contain text, an icon followed by text, or an icon alone.
+The `icon` input is an icon component, not an already rendered element; the
+wrapper renders it in a decorative slot with an empty glyph `aria-label` and
+consistent size and color. The item's visible text or its icon-only
+`aria-label`, rendered as visually hidden text, names the link or current
+location. It does not
+expose React Aria's general collection `items`, item renderer, or `onAction`
+contract. The design-system root forwards `isDisabled` to React Aria
+`Breadcrumbs`; when true, every item is non-navigable. When the input is empty,
+render nothing, including no `nav` or `ol`. With one item, React Aria marks that
+item current. The wrapper owns only whether an overflowing trail has been
+expanded; React Aria still owns link interaction and current-item semantics.
+
+When `maxItems` limits the trail, render the retained locations and an
+intermediate `Breadcrumb` containing the React Aria `Button`. The ellipsis is
+never the final collection item or the current page. The button is a compact
+Breadcrumbs-owned control, rather than the shared `Button` component: shared
+Button's smallest ghost presentation uses a different label size and minimum
+geometry. The inline control uses the same `Typography` `content` / `md` / `ui`
+scale as breadcrumb labels. React Aria Button supplies its native button,
+press, focus, and keyboard behavior; Breadcrumbs supplies its visual treatment
+and expansion state. Set its HTML `type` to `button`.
+
+The native `nav` receives the root `aria-label` and `className`. Its English
+default accessible label is `Breadcrumb`; consumers can override the label for
+their page or locale. The `className` styles the outer navigation landmark, not
+React Aria's `ol`. React Aria supplies its own localized label to the nested
+`ol`; the wrapper does not replace React Aria's list semantics or list label.
+
+The root `renderLink` callback delegates **enabled, navigable** links in either
+input form to a client-side router. Supply it as the React Aria `Link` render
+function for those links only. The callback receives all computed anchor props,
+including `href`, label content, `ref`, event handlers, and accessibility
+attributes. It must return one anchor element (or a router component that
+renders an anchor) and pass those props and the ref through. If `renderLink` is
+absent, React Aria renders native anchors. Do not call `renderLink` for the
+current item, an item without `href`, or any item under `isDisabled`.
+
+Sources: [React Aria Breadcrumbs](https://react-aria.adobe.com/Breadcrumbs),
+[React Aria Link](https://react-aria.adobe.com/Link), and the installed
+`react-aria-components` 1.22.1 declarations and implementation.
+
+## Anatomy
+
+- One native, labelled `<nav>` root, containing a React Aria `Breadcrumbs`
+  ordered list.
+- One React Aria `Breadcrumb` list item per location.
+- One React Aria `Link` inside each item. A text-bearing item contains shared
+  `Typography` with `variant="content"`, `size="md"`, and `scale="ui"` for its
+  visible label. An optional leading item icon sits beside the text, or fills
+  the content slot for an icon-only item. Icons can appear at any position in
+  the path. Icon-only items also contain visually hidden text sourced from
+  their required `aria-label`.
+- When collapsed, one intermediate React Aria `Breadcrumb` list item containing
+  a compact React Aria `Button` with a visible ellipsis, rendered through the
+  same `Typography` scale. Its accessible name comes from `expandLabel`.
+- One decorative `ChevronRightIcon` between adjacent items. It points right
+  toward the next item in left-to-right layout and is mirrored to point left
+  toward the next item when right-to-left direction is inherited. The same
+  icon asset serves both directions; its sizing and color are resolved in the
+  component token phase.
+
+The separator is absent after the final item and hidden from assistive
+technology. It also appears on both sides of a collapsed ellipsis item, where
+adjacent items exist. It is never part of a link's or button's accessible name.
+Empty input renders none of these parts; a single item has no separator.
+
+## Required icon
+
+Use Google's Material Design `navigation/chevron_right` icon. The component
+uses the outlined generated `ChevronRightIcon` as its decorative separator.
+The repository's icon workflow also requires the classic variant and generates
+`ChevronRightIconFilled`, even though Breadcrumbs does not render the filled
+variant. The icon prerequisite has added
+`assets/icons/chevron-right-outlined.svg` and
+`assets/icons/chevron-right.svg`, generated both React components, and added
+both to Penpot's `Icons` page. Source files:
+
+- [Outlined 24px SVG](https://github.com/google/material-design-icons/blob/master/src/navigation/chevron_right/materialiconsoutlined/24px.svg)
+- [Classic 24px SVG](https://github.com/google/material-design-icons/blob/master/src/navigation/chevron_right/materialicons/24px.svg)
+
+## Variants, sizes, and states
+
+There are no public variants or sizes. All visible label text uses `Typography`
+with `variant="content"`, `size="md"`, and `scale="ui"`, so it does not change at
+viewport breakpoints.
+
+- Earlier item with `href`: enabled link, with default, hovered, pressed, and
+  focus-visible states supplied by React Aria `Link`. Text-only, icon-and-text,
+  and named icon-only content share these states.
+- Earlier item without `href`: non-navigable content. It does not enter the tab
+  order. This supports a displayed hierarchy level with no destination.
+- Final item: current-page content with `aria-current="page"`; it is non-navigable
+  and does not enter the tab order, even if an `href` was provided.
+- Collapsed overflow: an enabled, focusable ellipsis button occupies one
+  intermediate list item. It has default, hovered, pressed, and focus-visible
+  states supplied by React Aria Button. Pressing it expands the full trail.
+- Expanded overflow: all supplied locations are visible and the ellipsis button
+  is absent. The trail stays expanded until the supplied path or `maxItems`
+  changes.
+- Root `isDisabled={true}`: show the full trail without an ellipsis button.
+  All items are non-navigable and out of the tab order. The last item remains
+  current. Disabled state takes precedence over hover, press, and focus-visible
+  behavior; current state takes precedence over link navigation.
+
+There are no selected, invalid, read-only, loading, or form states.
+
+## Behavior
+
+- Render supplied locations in order. An item can be text-only, icon and text,
+  or icon-only. The icon precedes any text in visual order. The final supplied
+  location represents
+  the current page, including when it is the only location. It has no following
+  separator. Consumers put the current page last. With no children or an empty
+  `items` array, render nothing: no navigation landmark, list, separator, or
+  current-page item.
+- `children` and `items` are mutually exclusive. `children` accepts zero or
+  more design-system `Breadcrumb` elements. `items` accepts a readonly array
+  of `BreadcrumbItem` objects, including an empty array. Each object produces
+  one `Breadcrumb`; its optional `label` becomes visible text. Each form has
+  a typed content union: visible content is required for text-bearing items,
+  while icon-only items require `icon` and a non-empty `aria-label`. At runtime,
+  reject an icon-only item whose accessible name is empty or whitespace, or a
+  text-bearing item that also supplies `aria-label`.
+- With no `maxItems`, show the full trail. `maxItems` must be an integer of at
+  least 3. When the supplied location count exceeds `maxItems`, initially
+  render the first location, an ellipsis button in its own intermediate list
+  item, and the last `maxItems - 2` locations. The ellipsis counts as one of
+  the displayed items. The omitted locations remain in their original order
+  and are not rendered until expansion. At or below `maxItems`, show every
+  location and no ellipsis button.
+- Pressing the ellipsis expands all omitted locations inline in their original
+  order and removes the ellipsis item. Expansion is one-way: there is no
+  collapse control. Keep the full trail visible until the supplied path or
+  `maxItems` changes; then reset to the initial collapsed or full presentation
+  for the new inputs. Expansion is internal uncontrolled state with no public
+  setter or callback.
+- For `items`, detect a path change by comparing the ordered `href`, `label`,
+  and icon-only `aria-label` values, rather than the array's identity. A changed
+  icon component by itself does not change path identity. For explicit `Breadcrumb`
+  children, compare the child count and the ordered React keys and `href`
+  values. Recreated child elements with the same keys and `href` values do not
+  reset expansion. Changes only to JSX content, `icon`, or item `aria-label`
+  do not reset it either. A consumer that needs a reset for such a route change can
+  set a changing React `key` on the root `Breadcrumbs` to remount it.
+- After expansion removes the focused ellipsis, move focus to the first newly
+  revealed breadcrumb. Focus its link if that location has an enabled `href`;
+  otherwise focus its list item programmatically. The latter has `tabIndex=-1`
+  and does not become a regular Tab stop. Preserve the natural Tab order after
+  the focus move. If activation was by pointer, expansion still moves focus to
+  that target.
+- The ellipsis button displays `…` through shared Typography and uses the
+  required non-empty `expandLabel` as its accessible name. `expandLabel` is
+  required whenever `maxItems` is supplied, including when the current path
+  fits without collapsing. Consumers localize this label for their interface.
+  The button is type `button`, so it never submits an enclosing form.
+- `aria-label` names the outer navigation landmark. Its English default is
+  `Breadcrumb`; consumers supply an override when that label is unsuitable or
+  the interface uses another language. `className` applies to that `nav`.
+- An earlier item with `href` follows normal browser anchor navigation unless
+  `renderLink` delegates it to a client-side router. An earlier item without
+  `href` has no navigation action.
+- `renderLink` is a root-level option and applies to every enabled earlier item
+  with `href`, including those created from `items`. It does not change whether
+  an item is current or disabled. The callback's event and accessibility props
+  remain intact; consumers must not replace them with a click-only handler.
+- `isDisabled` defaults to `false`. It disables navigation for both input
+  forms, including router links, and shows all supplied locations without a
+  collapse or expansion control. It does not alter their content or order.
+- The React Aria ordered list retains its native semantics. To preserve the
+  approved horizontal composition, reset only the native `<ol>` block-axis
+  margins and `padding-inline-start` through shared `dimensions.none`, and
+  suppress its native markers with the CSS keyword `list-style-type: none`.
+  This keyword is not a token role. Do not reset inline-axis margins, other
+  padding edges, or other list-style properties.
+- Reset native button margin, border, background, and padding before applying
+  the Breadcrumbs-owned inline geometry and visual states. Keep the control
+  visually compact without clipping its focus ring or reducing its target
+  below the shared accessibility requirements.
+- The component has no controlled or uncontrolled route value, selection,
+  public callbacks, or form integration. It does not infer the current route
+  from the browser or router; the consumer supplies the ordered path.
+
+## Accessibility and motion
+
+- For non-empty input, expose a named navigation landmark containing an ordered
+  list of rendered locations and, when collapsed, the ellipsis control. Empty
+  input exposes no navigation landmark or list.
+  The root `<nav>` uses `aria-label="Breadcrumb"` by default for English; a
+  consumer-provided non-empty `aria-label` overrides it. React Aria names the
+  nested `ol` independently. Do not wrap Breadcrumbs in another navigation
+  landmark solely to give it a name.
+- The final supplied location carries React Aria's `aria-current="page"`,
+  whether the trail is full or collapsed. It remains readable to assistive
+  technology, but is not an actionable link. The ellipsis item never carries
+  `aria-current`. Separators are
+  decorative and hidden from the accessibility tree. Each `ChevronRightIcon`
+  points toward the next item: right in left-to-right layout, left when an
+  ancestor establishes right-to-left direction. Mirroring changes only the
+  decorative icon; it does not reverse the supplied item order, current-page
+  designation, link destinations, or accessible text.
+- Each text-bearing item needs meaningful visible label text. An icon-only item
+  needs a non-empty `aria-label` prop. Render that name as visually hidden text
+  inside the link or non-navigable content so it remains available when the item
+  is current or the root is disabled. Do not rely on `aria-label` on React Aria's
+  non-navigable `span` to name a generic element. Each item icon is decorative,
+  receives `aria-label=""` and `aria-hidden="true"`, and must not contribute a
+  duplicate name or image role to the accessibility tree. Typography must not
+  suppress or replace visible text in an accessible name.
+- Tab and Shift+Tab traverse enabled links with `href` and, while collapsed,
+  the ellipsis button in document order. Enter activates a focused link;
+  Enter and Space activate the ellipsis button. Pointer activation follows the
+  same navigation or expansion path. A programmatically focused non-link list
+  item after expansion is not added to the Tab sequence. No arrow-key or
+  roving-focus interaction is added.
+- The ellipsis is exposed as a button named by `expandLabel`, rather than by
+  its visual dots or the decorative chevrons. Omitted locations are not
+  represented as links or list items while collapsed. Expansion adds them to
+  the ordered list, removes the button, and moves focus to the first revealed
+  location. The current-page announcement remains on the final location.
+- Show the shared focus ring on each actual focused anchor and on the ellipsis
+  button using React Aria's `data-focus-visible` state. Keep the ring visible
+  and unclipped in both themes and forced-colors mode. Keyboard-triggered
+  programmatic focus on a non-link list item uses native `:focus-visible` for
+  the same ring without adding it to the regular Tab order.
+- There is no component motion. `prefers-reduced-motion` changes nothing.
+- Label text, item icons, the ellipsis button, separators, and link states must
+  remain
+  legible in light and dark themes and forced-colors mode. Text needs at least
+  4.5:1 contrast against its intended surface; essential non-text indicators
+  need at least 3:1. Review default, hover, pressed, focus-visible, current,
+  expanded, and disabled treatments in both themes before approving tokens and
+  composition. Check each focus indication against its surrounding surface
+  using the shared standard.
+
+## Content guidance
+
+- Use short, recognizable location names. Include the current location last
+  and omit its `href`.
+- Do not use breadcrumbs for a list of unrelated links or as a substitute for
+  the page heading.
+- If an earlier location has no destination, omit its `href`; do not supply a
+  placeholder URL.
+- Use text or an icon with text where the location name benefits from being
+  visible. For icon-only items, provide a concise, localized `aria-label` that
+  names the location. The icon itself is decorative. Icon placement is not
+  limited to the first item.
+- When using `maxItems`, supply a concise, localized `expandLabel` that names
+  the action, such as `Show all breadcrumbs`. Do not use the visible dots as
+  the accessible name.
+
+## Public API
+
+The root forwards only `isDisabled` from the installed React Aria Components
+1.22.1 `BreadcrumbsProps<BreadcrumbItem>` type, selected with `Pick`. It does
+not inherit the remaining React Aria Breadcrumbs props, refs, or DOM attributes.
+
+### Breadcrumbs
+
+| Prop          | Type                                                                           | Default      | Description                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `children`    | zero or more `ReactElement<BreadcrumbProps>`                                   | none         | Explicit ordered breadcrumb items. Cannot be combined with `items`; omission with no `items` renders nothing.                                                               |
+| `items`       | readonly `BreadcrumbItem[]`                                                    | none         | Ordered text-only, icon-and-text, or named icon-only data items. Cannot be combined with `children`; an empty array renders nothing.                                        |
+| `maxItems`    | integer `number` ≥ 3                                                           | unlimited    | Maximum initial rendered list items, including an ellipsis when the supplied path exceeds the limit. Requires `expandLabel`; ignored while `isDisabled` is true.            |
+| `expandLabel` | non-empty `string`                                                             | none         | Accessible name of the inline expansion button. Required whenever `maxItems` is supplied, even if the current path does not overflow; not accepted without `maxItems`.      |
+| `aria-label`  | `string`                                                                       | `Breadcrumb` | Accessible name of the outer `nav` in English. A non-empty override can provide a page-specific or localized name.                                                          |
+| `className`   | `string`                                                                       | none         | Adds a class to the outer `nav`; does not apply to React Aria's nested `ol`.                                                                                                |
+| `renderLink`  | `(props: React.ComponentPropsWithRef<'a'> & { href: string }) => ReactElement` | none         | Renders enabled, navigable links through a router in either input form. Receives complete computed anchor props and must render an anchor with all props and ref forwarded. |
+
+The root props form two unions: `{ maxItems?: undefined; expandLabel?: never }`
+or `{ maxItems: number; expandLabel: string }`, combined with either `children`
+or `items` (or neither for empty output). The `maxItems` number must be an
+integer at least 3, and `expandLabel` must be non-empty. The two input forms
+cannot be supplied together. TypeScript must require `expandLabel` with
+`maxItems` and reject it without `maxItems`. A React `key` on `Breadcrumbs`
+is a React reconciliation key, not an additional public component prop.
+
+### Breadcrumb
+
+| Prop         | Type             | Default | Description                                                                                                                                |
+| ------------ | ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `children`   | `ReactNode`      | none    | Required visible content for text-only and icon-and-text items; absent for icon-only items. Visible text uses shared Typography.           |
+| `icon`       | `BreadcrumbIcon` | none    | Optional component for a leading decorative icon; required when `children` is absent. Allowed at any position.                             |
+| `aria-label` | `string`         | none    | Required non-empty accessible location name for an icon-only item; rendered as visually hidden text and not accepted with visible content. |
+| `href`       | `string`         | none    | Destination for an earlier item. The final item is non-navigable regardless of `href`; omit it there.                                      |
+
+`BreadcrumbIcon` is `React.ComponentType<React.SVGProps<SVGSVGElement> &
+{ 'aria-label': string }>`: pass an icon component such as `HomeIcon`, not
+`<HomeIcon />`. This matches the repository's generated icon components and
+lets Breadcrumbs render each glyph with `aria-label=""`, `aria-hidden="true"`, and
+the component's resolved size and color. The icon component must accept and
+pass through those SVG props without requiring other props.
+
+The content types are a mutually exclusive union:
+
+```ts
+type BreadcrumbTextContent = {
+  children: Exclude<React.ReactNode, boolean | null | undefined>
+  icon?: BreadcrumbIcon
+  'aria-label'?: never
+}
+type BreadcrumbIconContent = {
+  children?: never
+  icon: BreadcrumbIcon
+  'aria-label': string
+}
+type BreadcrumbProps = { href?: string } & (
+  BreadcrumbTextContent | BreadcrumbIconContent
+)
+
+type BreadcrumbItem = { href?: string } & (
+  | { label: string; icon?: BreadcrumbIcon; 'aria-label'?: never }
+  | { label?: never; icon: BreadcrumbIcon; 'aria-label': string }
+)
+```
+
+TypeScript must reject a standalone `Breadcrumb` or `BreadcrumbItem` with no
+content, an icon-only item without `aria-label`, an element passed as `icon`,
+and a text-bearing `BreadcrumbItem` with `aria-label`. A non-empty string cannot
+be proven by these types; validate icon-only `aria-label` at runtime. TypeScript
+accepts hyphenated JSX attributes even when the prop type excludes them, so
+reject `aria-label` on a text-bearing JSX `Breadcrumb` at runtime. TypeScript erases
+the child component's prop type when JSX produces a `ReactElement`, so the
+root's `children` type cannot enforce every nested `Breadcrumb` prop union.
+The individual `Breadcrumb` JSX invocation and each `BreadcrumbItem` object
+must enforce it.
+
+These are the complete public props. The design-system components do not expose
+other React Aria Breadcrumbs or Breadcrumb props, refs, or additional DOM and
+ARIA attributes. The ellipsis button has no separately exposed props.
+`renderLink` is the only router integration point.
+TypeScript should reject unsupported named props, and the implementation must
+not forward unsupported attributes supplied past the types.
+
+## Token contract
+
+Use these component-owned tokens from `tokens/components.json`. The ordered-list
+spacing resets use shared `dimensions.none` as shown below; native marker
+suppression is specified as a non-token CSS keyword after the table:
+
+| Visual role                              | Token                                     | Alias                            |
+| ---------------------------------------- | ----------------------------------------- | -------------------------------- |
+| Enabled link label                       | `breadcrumbs.content.link.default`        | `{colors.brand.default}`         |
+| Hovered link label                       | `breadcrumbs.content.link.hover`          | `{colors.brand.hover}`           |
+| Pressed link label                       | `breadcrumbs.content.link.pressed`        | `{colors.brand.hover}`           |
+| Current item label                       | `breadcrumbs.content.current`             | `{colors.content.primary}`       |
+| Earlier item without `href`              | `breadcrumbs.content.non-link`            | `{colors.content.secondary}`     |
+| Every item label under root `isDisabled` | `breadcrumbs.content.disabled`            | `{colors.content.secondary}`     |
+| Item icon width and height               | `breadcrumbs.item-icon.size`              | `{dimensions.md}` (16 px)        |
+| Item icon to visible text gap            | `breadcrumbs.item-icon.text-gap`          | `{dimensions.xs}` (4 px)         |
+| Icon-only link minimum width and height  | `breadcrumbs.icon-only.min-size`          | `{dimensions.lg}` (24 px)        |
+| Decorative `ChevronRightIcon`            | `breadcrumbs.separator.color`             | `{colors.content.secondary}`     |
+| Chevron width and height                 | `breadcrumbs.separator.size`              | `{dimensions.md}` (16 px)        |
+| Space on each side of the chevron        | `breadcrumbs.separator.gap`               | `{dimensions.xs}` (4 px)         |
+| Ellipsis content, default                | `breadcrumbs.overflow.content.default`    | `{colors.brand.default}`         |
+| Ellipsis content, hover                  | `breadcrumbs.overflow.content.hover`      | `{colors.brand.hover}`           |
+| Ellipsis content, pressed                | `breadcrumbs.overflow.content.pressed`    | `{colors.content.primary}`       |
+| Ellipsis background, default             | `breadcrumbs.overflow.background.default` | `{colors.transparent}`           |
+| Ellipsis background, hover               | `breadcrumbs.overflow.background.hover`   | `{colors.overlay.hover}`         |
+| Ellipsis background, pressed             | `breadcrumbs.overflow.background.pressed` | `{colors.overlay.pressed}`       |
+| Ellipsis minimum width and height        | `breadcrumbs.overflow.min-size`           | `{dimensions.lg}` (24 px)        |
+| Ellipsis corner radius                   | `breadcrumbs.overflow.radius`             | `{radius.interactive.md}` (4 px) |
+| Ordered-list block-axis margins          | `dimensions.none`                         | Shared dimension token           |
+| Ordered-list inline-start padding        | `dimensions.none`                         | Shared dimension token           |
+
+The 4 px separator gap applies between each adjacent label, item icon, or
+ellipsis and the chevron, so the space between items consists of the 16 px
+chevron and 4 px on either side. Item icons are 16 px and have a separate 4 px
+gap to visible text; icon-only items have no text gap. Pass the icon wrapper and
+visible label directly to the shared Link content so Link owns their inline
+bottom alignment; Breadcrumbs must not introduce another flex alignment layer
+around them. Align the 16 px item-icon wrapper to the text bottom so the
+visible Material glyph sits beside the visible label. Do not apply that
+alignment to separators. Align the ordered list, each breadcrumb
+item, icon-only content, and ellipsis to the same block-end edge. Center each
+16 px separator within its item line so the chevron sits visually alongside
+the text and icons. Allow the trail and long labels to wrap. The separator stays decorative and
+has no accessible label. Chevron mirroring follows the inherited writing
+direction and requires no second icon asset or direction-specific design token.
+It has no animation.
+
+Item icons inherit the corresponding content color from the existing link
+default, hover, and pressed roles, or from the current, non-link, and disabled
+roles; they need no independent color role. The icon slot and any adjacent
+label align and wrap without clipping the icon, label, or focus ring. The
+icon-only link has a minimum 24 by 24 px target that can grow with content.
+No icon-specific typography, motion, or focus tokens are added.
+
+Use the shared `focus.ring.width`, `focus.ring.offset`, and `colors.focus.ring`
+tokens for navigable links, the ellipsis button, and a programmatically
+focused non-link list item after expansion. The expanded item uses native
+`:focus-visible`; React Aria links and the button use `data-focus-visible`.
+The ellipsis button uses the listed content and background state tokens, a
+minimum 24 by 24 px target that can grow with text, and a 4 px corner radius.
+Its gap from each adjacent separator uses `breadcrumbs.separator.gap`; it has
+no separate overflow spacing token. Reset native button margin and padding
+with `dimensions.none` (0 px) and border width with `borders.none` (0 px),
+including any implicit border spacing. The transparent default background
+uses `breadcrumbs.overflow.background.default`. The button must meet the
+shared target-size, contrast, focus-ring, and forced-colors requirements
+without changing the breadcrumb text scale.
+There is no disabled-button role because root `isDisabled` removes the control.
+Render all visible labels and the ellipsis through shared
+`Typography` with `variant="content"`, `size="md"`, and `scale="ui"`; it must
+inherit the applicable breadcrumb content color. Breadcrumbs defines no
+typography, focus-ring, or motion tokens. The intended surfaces for color
+contrast are `colors.surface.canvas` and `colors.surface.default` in both
+themes.
+
+The pressed ellipsis text over its composited background measures 13.18:1 on
+the light canvas, 13.96:1 on the light default surface, 13.36:1 on the dark
+canvas, and 12.08:1 on the dark default surface. All exceed the 4.5:1
+normal-text requirement.
+
+The ordered-list reset roles apply only to the native `<ol>`: use the shared
+`dimensions.none` token for its block-axis margins and inline-start padding.
+Suppress its native markers directly with the CSS keyword
+`list-style-type: none`; this keyword has no DTCG alias.
+
+## Required examples
+
+```tsx
+<Breadcrumbs>
+  <Breadcrumb href="/" icon={HomeIcon} aria-label="Home" />
+  <Breadcrumb href="/about" icon={InfoIcon}>About</Breadcrumb>
+  <Breadcrumb>Current</Breadcrumb>
+</Breadcrumbs>
+
+<Breadcrumbs>
+  <Breadcrumb href="/" icon={HomeIcon}>Home</Breadcrumb>
+  <Breadcrumb href="/projects">Projects</Breadcrumb>
+  <Breadcrumb>Current</Breadcrumb>
+</Breadcrumbs>
+
+<Breadcrumbs>
+  <Breadcrumb href="/">Home</Breadcrumb>
+  <Breadcrumb icon={InfoIcon} aria-label="About" />
+</Breadcrumbs>
+
+<Breadcrumbs
+  items={[
+    { href: '/', icon: HomeIcon, 'aria-label': 'Home' },
+    { href: '/about', icon: InfoIcon, label: 'About' },
+    { label: 'Current' },
+  ]}
+/>
+
+<Breadcrumbs
+  items={[{ href: '/', label: 'Home' }, { icon: InfoIcon, 'aria-label': 'About' }]}
+/>
+
+<Breadcrumbs items={[{ href: '/', label: 'Home' }, { label: 'Current' }]} />
+
+<Breadcrumbs items={[]} />
+
+<Breadcrumbs items={[{ label: 'Current' }]} />
+
+<Breadcrumbs
+  maxItems={3}
+  expandLabel="Show all breadcrumbs"
+  items={[
+    { href: '/', label: 'Home' },
+    { href: '/products', label: 'Products' },
+    { href: '/products/laptops', label: 'Laptops' },
+    { label: 'Current' },
+  ]}
+/>
+
+// For JSX labels whose changes should reset expansion on route changes:
+<Breadcrumbs key={pathname} maxItems={3} expandLabel="Show all breadcrumbs">
+  <Breadcrumb href="/">Home</Breadcrumb>
+  <Breadcrumb href="/projects">Projects</Breadcrumb>
+  <Breadcrumb href="/projects/active">Active</Breadcrumb>
+  <Breadcrumb>{pageTitle}</Breadcrumb>
+</Breadcrumbs>
+
+<Breadcrumbs
+  aria-label="Project path"
+  className="projectBreadcrumbs"
+  items={[{ href: '/', label: 'Home' }, { label: 'Current' }]}
+  renderLink={(props) => <NextLink {...props} />}
+/>
+```
+
+Also show omission of both input props, explicit children with `maxItems`,
+`maxItems` at and below the item count, the expanded trail, an explicit-child
+router example, `isDisabled` with overflowing input, a first revealed item
+without `href`, label-only and href path changes, labels that wrap, and a
+right-to-left example under an ancestor with `dir="rtl"`. Storybook shows
+default, hovered, pressed, focus-visible,
+current, collapsed, expanded, and disabled states in both themes, including
+text-only, icon-and-text, and icon-only items in both input forms. Show an icon
+on a non-first item and on a current item; cover their rendering in the
+collapsed, expanded, and disabled paths.
+
+The Penpot composition must show the three content patterns in both input
+forms' shared visual layout, including an icon at an intermediate position and
+an icon-only current item. It must use the new item-icon roles and preserve
+the existing separator, overflow, disabled, RTL, focus, and wrapping states.
+Visually hidden names are an implementation and accessibility requirement;
+Penpot need only display the corresponding icon-only visual state.
+
+## Required behavior and accessibility checks
+
+- Both forms render equivalent named `nav`, ordered-list and list-item
+  structure, order, text and icons, current-page state, and native navigation
+  when non-empty. No children and `items={[]}` each render nothing, including
+  no landmark. A single location renders only its current-page content and no
+  separator.
+- Type checks accept a component such as `HomeIcon` for each content pattern
+  and reject an already rendered icon element, missing content, and an
+  unnamed icon-only item in standalone JSX and `items`. Type checks also reject
+  `aria-label` with a text-bearing `BreadcrumbItem`; the JSX case needs a
+  runtime check because its hyphenated attribute bypasses prop-type exclusion.
+  Runtime checks reject an empty or whitespace-only icon-only `aria-label` in
+  both forms. Icon-only
+  links and current items expose exactly the supplied name; text-bearing
+  items keep their visible label as the accessible name. Decorative glyphs
+  add no separate image or duplicate name to the accessibility tree. Test icons
+  at the first, intermediate, and final positions in both input forms.
+- With no `maxItems`, and with a path at or below `maxItems`, render the full
+  path with no ellipsis. For paths above the limit, verify the first location,
+  ellipsis item, and last `maxItems - 2` locations appear in order; omitted
+  locations have no rendered links or list items until expansion. Test the
+  minimum valid value 3 and values above 3, including input changes that cross
+  the threshold.
+- Verify `expandLabel` is required in the type contract whenever `maxItems`
+  is present, even if the path is currently short, and rejected when it is
+  absent. The rendered button has this accessible name and no dots or
+  separators in that name. The control is a non-submitting button.
+- Activating the ellipsis by pointer, Enter, or Space reveals all locations
+  inline, removes the ellipsis item, and moves focus to the first newly
+  revealed breadcrumb. Test a navigable first revealed location and one
+  without `href`; the latter receives programmatic list-item focus but is not
+  a Tab stop. The trail remains expanded across rerenders with a new `items`
+  array containing the same ordered `href`, `label`, and icon-only `aria-label`
+  values, or recreated JSX
+  children with the same count, ordered keys, and `href` values. It resets when
+  those compared values or `maxItems` change. An arbitrary JSX label-only
+  change does not reset it; changing the root React `key` does. For `items`,
+  changing only the icon component does not reset expansion; changing an
+  icon-only `aria-label` does. For JSX children, changing only `icon` or
+  `aria-label` does not reset expansion.
+- The default English `nav` label is `Breadcrumb`; `aria-label` overrides it,
+  and `className` applies to the `nav` rather than the `ol`.
+- The last item has `aria-current="page"`, is not an anchor, cannot navigate,
+  and is absent from the tab order. Earlier items with no `href` are likewise
+  non-navigable.
+- Root `isDisabled` suppresses every link and router callback invocation,
+  shows the full path without an ellipsis button even when `maxItems` is
+  exceeded, and leaves the current-page announcement intact.
+- `renderLink` receives complete anchor props for enabled earlier links in
+  both forms, preserving `href`, children, ref, event handlers, and accessibility
+  props; native anchors are used by default.
+- Keyboard tests cover Tab, Shift+Tab, and Enter on links plus Tab, Shift+Tab,
+  Enter, and Space on the ellipsis button. Focus-visible uses the shared ring
+  helper on links and the button and does not change their size or become
+  clipped. The first revealed non-link list item gets visible keyboard-style
+  focus after expansion without joining the normal Tab sequence.
+- `ChevronRightIcon` separators appear only between items, point right in
+  left-to-right layout, mirror to point left under inherited right-to-left
+  direction, and do not enter the accessibility tree or any link's accessible
+  name. Mirroring does not change item order, destinations, or the final
+  item's `aria-current="page"`. The root `<nav>` exposes the expected named
+  landmark and ordered list.
+- Item icons use the resolved size, gap, and inherited content color for each
+  state, with enough hit area for icon-only links. Verify all three content
+  patterns in light and dark themes, forced-colors mode, and RTL layout.
+- Typography labels and the ellipsis use `variant="content"`, `size="md"`, and
+  `scale="ui"` and wrap without clipping. Storybook accessibility checks pass
+  for both forms and empty, single, collapsed, expanded, disabled, and current
+  examples.
+- Verify light and dark theme contrast for all applicable states, including
+  ellipsis hover and press, the shared focus ring, and forced-colors visibility
+  after visual roles are resolved.
+- Computed-style assertions on the native `<ol>` verify that both block-axis
+  margins and `padding-inline-start` equal the resolved `dimensions.none`
+  token, and that `list-style-type` computes to `none` through the CSS keyword
+  reset.
+- Verify the public API excludes unsupported props at type and runtime levels.
+
+## Acceptance criteria
+
+- Both requested input forms, the named navigation landmark, root `className`,
+  native navigation, root `isDisabled`, and `renderLink` router delegation work
+  as specified.
+- Every item supports text-only, icon-and-text, or named icon-only content,
+  with an icon component accepted at any path position. Icon-only items remain
+  named when current, disabled, collapsed, or revealed after expansion.
+- Empty and single-item paths, the `maxItems` collapse algorithm, accessible
+  inline expansion and focus transfer, reset behavior, and full display while
+  disabled work as specified.
+- React Aria supplies list, current-page, disabled-link, link, and button
+  interaction behavior; the design-system wrapper does not recreate ARIA
+  widgets.
+- The public props match the tables exactly, and the current item and separators
+  are accessible as described above.
+- Approved visual roles are implemented with repository tokens, shared
+  Typography and focus ring, and pass the required checks in both themes.
+- The native `<ol>` uses only the specified block-margin, inline-start-padding,
+  and marker resets; computed-style assertions verify both spacing token roles
+  and the CSS keyword marker reset.
+
+## Workflow status and open decisions
+
+- Phase 1, component specification: **updated per-item icon and overflow
+  contract approved by the user**.
+- Token definition: **20 aliases authored; contrast, token build, lint, and
+  format passed; approved by the user**.
+- Penpot token synchronization: **complete for the revised 20-token set** in
+  `02 - Components` (file ID `3be9e5e1-190f-8090-8008-8127e7be898f`).
+  Eleven tokens were added and the separator-gap description updated in place;
+  exact parity passed across all seven managed sets, both themes resolved all
+  499 active tokens, and light was restored active.
+- Required icon prerequisite: **complete**. `ChevronRightIcon` and
+  `ChevronRightIconFilled` were generated from the approved Google SVGs and
+  verified as token-bound components on Penpot's `Icons` page.
+- Penpot component authoring: **alignment corrected and approved by the user**.
+  Linked item icon glyphs now fit 16 px frames; icon, label, and separator
+  centers and 4 px gaps were checked across review states and examples. White
+  fills were removed from icon-only targets. Light previews of the icon-only
+  row and individual text items passed; full-row and dark PNG exports timed out
+  in Penpot. Light theme was restored. The `Breadcrumbs` page contains 14
+  reusable review-state values and 17 linked examples for overflow, icons,
+  single-item, disabled, RTL, focus, and wrapping cases. All 20 token roles and
+  linked Typography/icons were checked.
+- Previous React implementation: **complete**. The component, styles, package
+  exports, tests, stories, and docs are in place. Typecheck, lint, Stylelint, Prettier,
+  unit tests (22/22), Storybook tests (20/20), production build, and package
+  export checks passed. The light Data Items story was inspected; live Penpot
+  comparison was unavailable because the plugin disconnected. Mutation checks
+  caught and restored 32 changes, but not every negative type assertion and
+  Storybook play check was mutated independently.
+- Independent implementation validation of the previous implementation:
+  **round 6 passed with zero blocking and two advisory findings**. The
+  overflow-button margin, padding, and border-width computed-style assertions
+  are present; isolated wrong-value
+  mutations for all three were caught. Required type, lint, format, unit,
+  Storybook, build, and package checks passed. The advisories cover CSS-module
+  selectors in tests and the user-accepted visual-regression/live-Penpot gap;
+  the visual command could not start because PowerShell lacks `sh`.
+- Focused React implementation update (2026-11-17): **complete**. Breadcrumbs
+  now composes the shared `Link` for link behavior and removes duplicate
+  link-specific TypeScript and CSS. `npm run lint`, `npm run format:check`, and
+  `git diff --check` passed. Tests and independent validation were not run for
+  this focused update.
+- Icon/text alignment refinement (2026-11-17): **the ordered list, item rows,
+  icon wrappers, labels, icon-only content, and ellipsis share one block-end
+  edge; separators center vertically within each item; icon wrappers and labels
+  are direct children of Link's visible Typography content; item-icon wrappers
+  align to the text bottom**. Chromium
+  pixel inspection puts the Home icon on the same bottom row as the Home text
+  and the Info icon within 1 px of the Engineering text. The chevrons were
+  verified centered in the rendered Data Items story. Typecheck, ESLint,
+  Stylelint, and Prettier passed. Component tests were not run for this
+  refinement.
+- Previous specification revision: **approved by the user**. Existing component
+  tokens and Penpot artifacts must be rechecked against each revised contract
+  before reuse.
+- Ordered-list reset contract update: **phase-1 revision approved by the user**.
+  It retains shared `dimensions.none` for block-axis margins and
+  inline-start padding, documents marker suppression as the non-token CSS
+  keyword `list-style-type: none` (strict DTCG has no type for this keyword),
+  and requires computed-style assertions. The user approved this revision.
+- Token review and sync recheck: **complete**. No new DTCG aliases were needed;
+  the 20 Breadcrumbs aliases and shared `dimensions.none` match Penpot. The
+  implementation now follows the approved ordered-list reset contract.
+- Revised reset spec: **approved by the user**. Token contract resolves both
+  spacing roles to the existing shared `dimensions.none`; no new DTCG aliases
+  are needed. The CSS marker keyword has no token. A read-only Penpot check
+  found exact parity for all 20 Breadcrumbs aliases and `dimensions.none`
+  resolved to 0; token sync has no delta.
+- Penpot target for later phases: file `02 - Components`, page `Breadcrumbs`.
+- Approved visual decisions recorded in this draft: decorative outlined
+  `ChevronRightIcon` separator (mirrored in right-to-left layout) and
+  `Typography` `content` / `md` / `ui` labels.
+- Approved token visual intent: check page canvas and default surfaces in both
+  themes; use `colors.brand.default` for links, `colors.brand.hover` for hover
+  and pressed links, `colors.content.primary` for the current item,
+  `colors.content.secondary` for earlier non-link items, the chevron, and
+  disabled items. The original `colors.content.subtle` disabled mapping was
+  replaced by user decision after it measured 4.39:1 on the light canvas,
+  below the required 4.5:1. Use a 16 px chevron with 4 px
+  spacing on each side, centered with the label; allow the trail and long
+  labels to wrap. The revised mapping passes contrast on both approved
+  surfaces in light and dark themes.
+- Approved revision decisions: empty input renders nothing; a single item is
+  current with no separator; optional `maxItems` is unlimited by default,
+  has minimum 3, and when exceeded shows the first item, an ellipsis button,
+  and the last `maxItems - 2` items. The button expands the full trail inline.
+- Approved revision decisions: the compact inline ellipsis uses React Aria
+  Button with `content` / `md` / `ui` text. Expansion is one-way until the
+  breadcrumb path or `maxItems` changes, then resets. Focus moves to the first
+  newly revealed breadcrumb, using its link or programmatically focused list
+  item when it has no link. Under root `isDisabled`, show the full trail and no
+  ellipsis control. `expandLabel` has no default and is required whenever
+  `maxItems` is supplied, even if the current path does not overflow.
+- Approved reset identity: for `items`, compare ordered `href` and string
+  `label` values; for JSX children, compare count, order, React keys, and
+  `href` values. A consumer uses React's `key` on `<Breadcrumbs>` to force a
+  reset for a label-only route change.
+- Approved API revision: each breadcrumb may show text, icon
+  plus text, or an icon alone in both input forms. An icon-only breadcrumb
+  requires an accessible name. The `icon` prop receives an icon component so
+  Breadcrumbs can size, color, and hide its glyph consistently. No special
+  first-item prop is added; icons may appear at any position.
+- User requirement for the next token phase: define component design tokens
+  for the gaps between labels, item icons, separators, and overflow elements.
+- Approved revised token intent: item icons are 16 px with a new 4 px
+  icon-to-text gap; the existing 4 px separator-to-content gap applies beside
+  labels, icons, and ellipsis. Icon-only links and the ellipsis button have
+  minimum 24 by 24 px targets that can grow with text. Ellipsis text uses
+  `colors.brand.default`, changing to `colors.brand.hover` on hover and
+  `colors.content.primary` on press;
+  its background uses `colors.transparent`, `colors.overlay.hover`, and
+  `colors.overlay.pressed` for those states, with a 4 px interactive radius.
+  Native ellipsis button margin and padding reset through `dimensions.none`,
+  and border width through `borders.none`. Full contrast validation passed.
+- Approved contrast correction: pressed ellipsis text uses
+  `colors.content.primary` with `colors.overlay.pressed` background. The former
+  `colors.brand.hover` pairing measured 4.38:1 on light canvas; the revised
+  pairing measured 11.60:1 in the read-only candidate check and remains
+  visually distinct from hover. Full token checks passed.

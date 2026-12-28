@@ -1,0 +1,268 @@
+# Card
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Card`
+
+## Purpose
+
+Card is a static container for related content. It separates that content from
+the containing page surface with a background, a border, rounded corners, and a
+soft raised shadow, and it insets the content from that border with its own
+padding. Card itself is not interactive.
+
+## Anatomy
+
+- Container: a native `div` that renders the supplied children and carries
+  Card's own class together with the consumer's `className`, when given.
+- Background: a surface visually distinct from the containing page surface.
+- Border: an outline around the Card surface.
+- Corners: rounded by the Card radius.
+- Elevation: a soft shadow under the Card surface that lifts it from the page.
+- Padding: the space between the border and the children, set on the container
+  and, by default, equal on all four sides.
+
+## Implementation foundation
+
+No React Aria Components primitive applies because Card defines no interaction
+pattern. Implement Card with one native HTML `div`. The element keeps native
+`div` semantics and does not receive an ARIA role.
+
+## Variants, sizes, and states
+
+Card has no variants, sizes, or component states.
+
+## Behavior
+
+- Card renders its `children` as its content in normal DOM order.
+- Card does not add click, selection, disclosure, focus, or keyboard behavior.
+- Card is not a link, button, or form control, and it does not change the
+  semantics or behavior of its children.
+- Card has no component state or event callbacks.
+- Card sets the padding of its container to `card.padding` on all four sides by
+  default, so its content sits inside the border without any padding added by
+  the consumer. Card has no padding prop. A consumer overrides the padding with
+  its own CSS applied through `className`, and a dependent component can set it
+  from outside with its own selector (see Overriding the padding).
+- Card adds the consumer's `className` to the container `div`, merged with its
+  own class with the consumer class last, and forwards no other consumer
+  attribute (see Forwarded attributes).
+- Card draws a solid border of width `card.border-width` in the `card.border`
+  color on all four sides.
+- Card rounds its four corners with `card.radius` and casts the theme-aware
+  `card.shadow` as its `box-shadow`. The shadow is drawn outside the border box
+  and does not change the Card's size; forced-colors mode removes it. Card does
+  not clip its children: its padding is larger than its radius, so the
+  rounded corners never cut into the content.
+- Card adds no gap between children. Spacing between stacked children stays
+  the consumer's responsibility.
+- Card does not use animation or other motion. It declares no transition or
+  animation, so `prefers-reduced-motion` has nothing to change.
+
+## Accessibility
+
+- Keep the native `div` semantics. Do not add a role, `tabIndex`, or ARIA
+  attributes to imply a widget or landmark.
+- Card itself does not enter the tab order and has no keyboard interaction.
+- No consumer attribute changes these semantics: `role`, `tabIndex`, `aria-*`,
+  and event handlers are not forwarded, so the `div` stays a generic container
+  that is neither focusable nor named.
+- Card has no motion, so the `prefers-reduced-motion` preference changes
+  nothing about it.
+- Use semantic elements within `children` when the content needs document
+  structure. Card does not assign heading levels or text styles.
+- When content uses Typography `variant="content"` with its default
+  `textColor="primary"`, the text and Card background must meet WCAG 2.2 AA
+  contrast for normal text (at least 4.5:1) in both light and dark themes.
+- If the Card border is the visual cue that distinguishes its boundary from
+  adjacent surfaces, its contrast against those surfaces must meet the shared
+  standard's 3:1 threshold for essential non-text boundaries.
+
+## Content guidance
+
+Pass Card content through `children`. Use the content's appropriate semantic
+elements and Typography styles inside the Card. Card does not provide separate
+title, description, or action slots. Do not add padding around the content to
+inset it from the border, because Card already does. To change that inset,
+override Card's padding through `className`. Card adds no gap between children,
+so the consumer spaces stacked children. Card body text uses Typography
+`scale="fluid"`, which is Typography's default, so the text follows the
+viewport and the Card must let it wrap and grow without clipping.
+
+## Public API
+
+| Prop        | Type        | Default | Description                                                                                                   |
+| ----------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `children`  | `ReactNode` | none    | Required content rendered inside the Card.                                                                    |
+| `className` | `string`    | none    | Adds a consumer class name to the container `div`, merged with Card's own class with the consumer class last. |
+
+`children` and `className` are the only Card-level public props. Card defines no
+variant, size, action, padding, or ARIA props, and it accepts no other prop.
+
+### Forwarded attributes
+
+Card forwards exactly `className` to the container `div`, and no other
+attribute. `className` is merged with Card's own class, with the consumer class
+last.
+
+Everything else a `div` could take is not part of the public API and is neither
+forwarded nor applied. In particular, Card does not forward `style`, `id`,
+`data-*`, `aria-*`, `role`, `tabIndex`, or event handlers, and it has no padding
+prop. Card adds no role, focusability, keyboard behavior, or event handler of its
+own, and it changes nothing about its children.
+
+This contract is stated as what reaches the DOM. The component's props type
+excludes the attributes that TypeScript can exclude, but TypeScript accepts any
+hyphenated JSX attribute (`aria-*`, `data-*`) whatever the props type says. Card
+therefore ignores every hyphenated attribute even when it is passed.
+
+### Overriding the padding
+
+The default padding is `card.padding`, and Card has no padding prop. A consumer
+overrides it with its own CSS applied through `className`, for example a class
+that sets `padding`. A dependent component may also set the padding of the Card
+it renders from outside with its own selector; Alert does this with
+`.alert > div`. A consumer class has the same specificity as Card's own class,
+so its `padding` rule must be declared after Card's stylesheet or use a more
+specific selector: measured in Chromium, `.consumer { padding: 8px }` gave 8px
+on all four sides when declared after Card's stylesheet, 24px when declared
+before it, and 8px again as `.scope .consumer` declared before it, whatever the
+order of the class names in the `class` attribute.
+
+## Token contract
+
+- **Background:** `card.background` aliases `{colors.surface.elevated}`, the
+  theme-aware Card surface that differs from the containing page surface
+  `{colors.surface.canvas}` in both light and dark themes.
+- **Border:** `card.border` aliases `{colors.border.default}`. Against both
+  the Card background and containing page surface, this outline meets the
+  shared standard's 3:1 threshold when the border is needed to perceive the
+  Card boundary.
+- **Border width:** `card.border-width` aliases `{borders.sm}` (1px), the width
+  of the container's solid border. Card names its own border width, as Button
+  and TextField do, so the thickness is a Card role rather than a borrowed
+  shared one.
+- **Padding:** `card.padding` aliases `{dimensions.lg}` (24px), the default
+  `padding` of the container on all four sides. Card owns this default inset so
+  that its content sits inside the border without padding added by the consumer.
+  Card has no padding prop; a consumer or a dependent component can override the
+  padding through CSS (see Overriding the padding).
+- **Content contrast:** Typography owns the foreground token
+  `{colors.content.primary}`. Its default `variant="content"`,
+  `textColor="primary"` pairing with `card.background` meets the normal-text
+  contrast threshold in both themes.
+
+- **Radius:** `card.radius` aliases `{radius.surface.md}` (12px), the
+  `border-radius` of all four corners, shared with the other container
+  surfaces such as Alert, Toast, and the Menu panel.
+- **Elevation:** `card.shadow` aliases the theme-aware `{shadow.raised}`: two
+  soft near-black layers at 8% and 4% in light, and one black layer at 40% in
+  dark, where a lighter shadow would not show.
+
+Card needs no gap, typography, focus, state, or motion tokens.
+
+Do not put raw design values in Card component CSS.
+
+## Required examples
+
+- A Card containing body copy using Typography `variant="content"`,
+  `scale="fluid"` (the default), and its default `textColor="primary"` in both
+  light and dark themes.
+- A Card containing multiple semantically appropriate child elements.
+- A Card containing long content that wraps within the surface.
+- A Card with plain children (for example a heading and a paragraph) and no
+  padding or wrapper styling added by the consumer, showing the children inset
+  from the border by the Card's own padding.
+- A Card whose padding is overridden through a consumer class passed as
+  `className` that sets a `padding` different from `card.padding`, showing the
+  children inset from the border by the consumer's padding.
+
+## Required tests
+
+- Rendered output uses a `div` and contains the supplied children.
+- Card adds no ARIA role, focusability, tab stop, or keyboard behavior.
+- Storybook accessibility checks pass for each required example.
+- The body copy in the required examples renders with the Typography `fluid`
+  scale, not `ui`.
+- Check the rendered Typography default content/primary foreground against the
+  Card background in both themes; normal text must meet the 4.5:1 threshold.
+- Check border contrast against adjacent surfaces when the border is needed to
+  perceive the Card boundary.
+- By default, the computed `padding-top`, `padding-right`, `padding-bottom`, and
+  `padding-left` of the Card are each 24px, and the value comes from
+  `card.padding`: overriding `--card-padding` on an ancestor changes all four
+  computed paddings.
+- A consumer class passed as `className` whose rule sets `padding` and is
+  declared after Card's stylesheet changes the computed `padding-top`,
+  `padding-right`, `padding-bottom`, and `padding-left` of the Card to the
+  consumer's value, where the same Card without the class has 24px.
+- The computed `border-top-width`, `border-right-width`, `border-bottom-width`,
+  and `border-left-width` of the Card are each 1px with a solid border style, and
+  the width comes from `card.border-width`: overriding `--card-border-width` on
+  an ancestor changes all four computed widths.
+- A Card with a single plain child (Typography with no margin of its own) places
+  the child's box 25px (the 1px border plus the 24px padding) inside the Card's
+  outer edge on all four sides.
+- The computed border radius is 12px on every corner, and the value comes from
+  `card.radius`: overriding `--card-radius` on an ancestor changes all four
+  corners.
+- The computed `box-shadow` equals the resolved `card.shadow` in light and in
+  dark, and is `none` in forced-colors mode.
+- Card adds no gap between children: `row-gap` and `column-gap` are `normal`.
+- Card has no motion: the computed `transition-duration` is `0s` and
+  `animation-name` is `none`, in the normal motion mode and with
+  `prefers-reduced-motion: reduce` emulated.
+- `className` reaches the rendered `div`, merged with Card's own class with the
+  consumer class last: the `div` has the same classes as a Card without
+  `className`, followed by the consumer class.
+- Card forwards no other consumer attribute: a `style`, `id`, `data-*`, `aria-*`
+  (a hyphenated attribute passed past the types), `tabIndex`, `role`, and an
+  event handler passed past the types do not reach the rendered `div` or the
+  accessibility tree: the `div` has none of those attributes, is not focusable,
+  has no role, and no handler is attached.
+
+### Visual tests
+
+`Card.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+| Screenshot | Props                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `card`     | `children`: Typography body copy (default `content`, `fluid`, `primary`) wrapping inside a 280px-wide parent. |
+
+The `card` baseline shows the padded Card: the text sits inside the border at
+the distance given by `card.padding`, with no padding added around the Card's
+children.
+
+## Acceptance criteria
+
+- Card renders static content through `children` in one native `div`.
+- Card has a border and a theme-aware background that differs from the
+  containing page surface.
+- Card owns its default inner padding: the container's padding is `card.padding`
+  (`{dimensions.lg}`, 24px) on all four sides, so the content sits inside the
+  border without consumer-added padding. Card has no padding prop; a consumer or
+  a dependent component can override the padding through CSS, for example
+  through `className`.
+- The border width is `card.border-width` (`{borders.sm}`, 1px).
+- Card rounds its corners with `card.radius` (`{radius.surface.md}`, 12px) and
+  casts the theme-aware `card.shadow` (`{shadow.raised}`).
+- Card adds no gap between children; spacing between stacked children stays the
+  consumer's responsibility.
+- Card has no motion: no transition and no animation, so
+  `prefers-reduced-motion` has nothing to change.
+- Card does not expose variants, sizes, actions, widget roles, or custom
+  interaction behavior, and accepts no prop other than `children` and
+  `className`. It adds `className` to the container `div`, merged with its own
+  class with the consumer class last, and forwards no other attribute (no
+  `style`, `id`, `data-*`, `aria-*`, `role`, `tabIndex`, event handler, or
+  padding prop).
+- The default Typography content/primary text pairing meets WCAG 2.2 AA normal
+  text contrast in light and dark themes.
+- Styling uses the Card tokens above and existing design tokens and contains no
+  raw design values.
+- The required examples and static-component checks are present before Card is
+  considered complete.

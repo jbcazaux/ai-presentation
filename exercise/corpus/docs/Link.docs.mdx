@@ -1,0 +1,123 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as LinkStories from './Link.stories'
+
+<Meta of={LinkStories} />
+
+# Link
+
+## Purpose and usage
+
+Use Link to navigate to a page or resource. A link without a URL can handle a
+press-only interaction, such as opening help content. Use Button for ordinary
+commands. Set `aria-current="page"` for the current page; Link does not infer
+the current route.
+
+## Basic usage
+
+```tsx
+import { Link } from '@jbcazaux/robe-ui'
+
+export function ProjectLinks() {
+  return (
+    <nav aria-label="Projects">
+      <Link href="/projects">Projects</Link>
+      <Link href="/projects/active">Active project</Link>
+      <Link aria-current="page">Current project</Link>
+    </nav>
+  )
+}
+```
+
+<Canvas of={LinkStories.Playground} />
+
+## Advanced usage
+
+### Press-only and disabled links
+
+A press-only Link requires `onPress` and has no destination URL. Enter and
+pointer activation call the handler. A disabled Link stays readable but leaves
+the regular Tab order.
+
+```tsx
+import { Link } from '@jbcazaux/robe-ui'
+
+export function HelpLinks() {
+  return (
+    <>
+      <Link onPress={() => openHelpPanel()}>Help topics</Link>
+      <Link href="/account" isDisabled>
+        Account
+      </Link>
+    </>
+  )
+}
+```
+
+<Canvas of={LinkStories.DestinationExamples} />
+
+### Icon-only content
+
+Decorative icon nodes must be hidden from assistive technology. For icon-only
+content, pass a nonempty `aria-label`; Link places that text inside the root as
+visually hidden Typography content, including for disabled and current-page
+links.
+
+```tsx
+import { Link } from '@jbcazaux/robe-ui'
+import { HomeIcon } from '@jbcazaux/robe-ui/icons'
+
+export function HomeLink() {
+  return (
+    <Link aria-label="Home" href="/">
+      <HomeIcon aria-hidden="true" aria-label="" />
+    </Link>
+  )
+}
+```
+
+<Canvas of={LinkStories.ContentExamples} />
+
+### Client-side routing
+
+`renderLink` receives React Aria's computed anchor props, including `href`,
+children, handlers, target and relationship attributes, and ref. Forward all of
+them to one anchor root. The adapter is called only for enabled destinations.
+
+```tsx
+import NextLink from 'next/link'
+
+import { Link } from '@jbcazaux/robe-ui'
+
+export function AboutLink() {
+  return (
+    <Link href="/about" renderLink={(props) => <NextLink {...props} />}>
+      About
+    </Link>
+  )
+}
+```
+
+React Router uses `to` instead of `href`, so map the computed `href` and
+forward the remaining props:
+
+```tsx
+import { Link as RouterLink } from 'react-router'
+
+import { Link } from '@jbcazaux/robe-ui'
+
+export function AboutLink() {
+  return (
+    <Link
+      href="/about"
+      renderLink={({ href, ...props }) => <RouterLink {...props} to={href} />}
+    >
+      About
+    </Link>
+  )
+}
+```
+
+<Canvas of={LinkStories.RouterAdapter} />
+
+<Canvas of={LinkStories.LongAndRightToLeftContent} />

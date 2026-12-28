@@ -1,0 +1,130 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as ButtonStories from './Button.stories'
+
+<Meta of={ButtonStories} />
+
+# Button
+
+## Purpose and usage
+
+A Button triggers an action. Use a Link when activating the element navigates
+to another location.
+
+## Basic usage
+
+Use a short, action-oriented label that describes what the Button does.
+
+```tsx
+import { Button } from '@jbcazaux/robe-ui'
+
+export function SaveButton() {
+  return <Button>Save changes</Button>
+}
+```
+
+<Canvas of={ButtonStories.Playground} />
+
+## Advanced usage
+
+### Label scale, minimum height and wrapping
+
+The label always uses Typography's fixed `ui` scale, so its size never changes
+with the viewport width. It still follows the browser font size and page zoom.
+
+The size tokens set the minimum height of a Button, not a fixed height. With
+the default font size and a single-line label, a `small`, `medium`, and `large`
+Button is 32, 40, and 48 px tall. When its text grows, because of a larger
+browser font size, page zoom, text-spacing overrides, or a longer translated
+label, the Button grows taller instead of clipping its content. A label that
+does not fit wraps onto several lines; it is never truncated. Keep labels short
+so wrapping stays the exception.
+
+<Canvas of={ButtonStories.MixedSizesInRow} />
+
+<Canvas of={ButtonStories.LongLabel} />
+
+### Icon-only Button
+
+For an icon-only Button, use the leading icon slot and provide an accessible
+name. The icon is decorative; the accessible name describes the action. The
+icons require an `aria-label`, so pass an empty one: Button hides its icon slots
+from assistive technology, and the Button's own `aria-label` names the action.
+
+```tsx
+import { Button } from '@jbcazaux/robe-ui'
+import { HomeIcon } from '@jbcazaux/robe-ui/icons'
+
+export function HomeAction() {
+  return (
+    <Button aria-label="Go home" leadingIcon={<HomeIcon aria-label="" />} />
+  )
+}
+```
+
+### Ghost variant
+
+Use `variant="ghost"` for a low-emphasis action, such as dismissing a message.
+A `ghost` Button has no visible surface or border until it is hovered or
+pressed, and its label and icons use the color of the surrounding context
+instead of a fixed Button color. Placed in a colored Alert or Toast, it follows
+that component's text color. The surrounding context is responsible for
+providing a color with enough contrast against its surface.
+
+```tsx
+import { Button } from '@jbcazaux/robe-ui'
+import { CloseIcon } from '@jbcazaux/robe-ui/icons'
+
+export function DismissAction() {
+  return (
+    <Button
+      aria-label="Dismiss message"
+      leadingIcon={<CloseIcon aria-label="" />}
+      variant="ghost"
+    />
+  )
+}
+```
+
+<Canvas of={ButtonStories.GhostInColoredParent} />
+
+A disabled `ghost` Button uses the shared subtle color instead of the inherited
+color. In forced-colors mode, hovered and pressed `ghost` Buttons show a
+system-color border because the translucent overlay is not relied on.
+
+### Pending state
+
+Set `isPending` while the action a Button triggered is still running. Pending is
+controlled by your code: Button never sets it itself, so turn it on when the work
+starts and off when it ends. Always provide `pendingLabel`, a few words that
+describe the work in progress, in the user's language. It has no default.
+
+```tsx
+import { Button } from '@jbcazaux/robe-ui'
+
+export function SaveButton({ isSaving }: { isSaving: boolean }) {
+  return (
+    <Button isPending={isSaving} pendingLabel="Saving">
+      Save changes
+    </Button>
+  )
+}
+```
+
+<Canvas of={ButtonStories.Pending} />
+
+While pending, a spinner replaces the leading icon. The label, the trailing icon,
+and the Button's height do not change. A Button without a leading icon becomes
+wider by one icon and the gap between the icon and the label. The spinner uses
+the same color as the label, including for `ghost`.
+
+<Canvas of={ButtonStories.PendingVariantsAndSizes} />
+
+A pending Button is not disabled. It stays focusable, so keyboard focus is not
+lost when the action starts, but it ignores presses and does not submit a form.
+Its accessible name contains both its own name and `pendingLabel`, and the
+change is announced when the Button has focus. Use `isDisabled` instead for an
+action that is unavailable, and note that a disabled Button never shows the
+pending state.
+
+<Canvas of={ButtonStories.PendingWithIcons} />

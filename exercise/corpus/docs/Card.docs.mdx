@@ -1,0 +1,84 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as CardStories from './Card.stories'
+
+<Meta of={CardStories} />
+
+# Card
+
+## Purpose and usage
+
+Card is a static container for related content. Its background and border
+separate that content from the surrounding page surface, and its own padding
+insets the content from the border. Use semantic elements inside the Card to
+give its content the right document structure.
+
+Card provides the padding, so do not add padding around the content to inset it
+from the border. Card adds no gap between its children, so space stacked
+children yourself.
+
+## Basic usage
+
+Pass the content as plain children. The Card insets it from the border without
+any padding or wrapper styling from you.
+
+```tsx
+import { Card, Typography } from '@jbcazaux/robe-ui'
+
+export function AccountOverview() {
+  return (
+    <Card>
+      <Typography elementType="h2" variant="title">
+        Account overview
+      </Typography>
+      <Typography elementType="p">
+        Review your profile details and recent account activity.
+      </Typography>
+    </Card>
+  )
+}
+```
+
+<Canvas of={CardStories.PlainChildren} />
+
+## Advanced usage
+
+### Overriding the padding
+
+Card has no padding prop. To change the inset, pass a class through `className`
+and set `padding` in it. Card adds the class to its container after its own
+class, and `className` is the only attribute Card forwards: it ignores `style`,
+`id`, `data-*`, `aria-*`, `role`, `tabIndex` and event handlers.
+
+Card's class and yours have the same specificity, so your `padding` rule wins
+only when it is declared after Card's stylesheet or uses a more specific
+selector. The order of the class names in the `class` attribute does not matter.
+Scoping the rule under a parent class, as below, makes it win whatever the order
+of the stylesheets.
+
+```css
+.compact .compact-padding {
+  padding: var(--dimensions-sm);
+}
+```
+
+```tsx
+import { Card, Typography } from '@jbcazaux/robe-ui'
+
+export function CompactAccountOverview() {
+  return (
+    <div className="compact">
+      <Card className="compact-padding">
+        <Typography elementType="h2" variant="title">
+          Account overview
+        </Typography>
+        <Typography elementType="p">
+          Review your profile details and recent account activity.
+        </Typography>
+      </Card>
+    </div>
+  )
+}
+```
+
+<Canvas of={CardStories.OverriddenPadding} />

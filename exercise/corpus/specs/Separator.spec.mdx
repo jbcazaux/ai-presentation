@@ -1,0 +1,336 @@
+# Separator
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Separator`
+
+## Purpose
+
+Separator creates a visible and semantic boundary between adjacent groups of
+content. Use it when the grouping is meaningful; do not use it as arbitrary
+decoration when spacing alone communicates the layout.
+
+## Implementation foundation
+
+Compose React Aria Components `Separator`. React Aria supplies the separator
+semantics, orientation attributes, host-element selection, ref handling, and
+compatible DOM and ARIA property forwarding. Do not recreate its semantics by
+hand, except for the one documented exception below.
+
+React Aria Components defaults `orientation` to `horizontal`. It selects the
+host element with one rule: the host is the explicit `elementType` when given
+and `hr` otherwise, where an empty-string `elementType` counts as omitted
+(React Aria's rule is `elementType || 'hr'`), and an `hr` host with a vertical
+orientation becomes `div`. When `elementType` is omitted, it therefore renders
+an `hr` for a horizontal Separator and a `div` for a vertical Separator.
+
+React Aria decides the separator semantics from the `elementType` prop, not from
+the rendered host. When `elementType` is omitted, the default `hr` carries an
+explicit `role="separator"`. An explicit `elementType="hr"` adds no role and
+relies on the implicit separator role of `hr`. Any other host gets
+`role="separator"` and, when vertical, `aria-orientation="vertical"` from React
+Aria. Because the decision reads the raw `elementType` prop, an explicit `hr`
+with a vertical orientation would render a bare `div` with no role and no
+orientation. Separator makes sure that a vertical Separator always exposes
+`role="separator"` and `aria-orientation="vertical"`, also when the consumer
+passes `elementType="hr"`: when `orientation="vertical"` and `elementType` is
+`'hr'`, Separator does not hand `elementType="hr"` to React Aria. React Aria then
+renders its own `div` and supplies the role and the orientation. React Aria
+still computes the semantics; Separator recreates none of them. This does not
+change the host-selection rule above or the `aria-hidden` path below.
+
+React Aria Components does not forward `aria-hidden`, so `aria-hidden` is not
+one of the compatible React Aria properties. Separator declares `aria-hidden`
+as its own prop and adds the attribute itself through React Aria's `render`
+hook, which receives the DOM properties React Aria computed. This is the one
+documented exception to the rule above. Because React Aria drops the attribute,
+Separator creates the host element from within `render` when `aria-hidden` is
+set, and its host selection mirrors React Aria's exact rule: the host is the
+explicit `elementType` when given and `hr` otherwise, an empty-string
+`elementType` counts as omitted, and an `hr` host with a vertical orientation
+becomes `div`. The DOM properties React Aria computed, including the separator
+semantics, orientation attributes, and `ref`, are passed to that host
+unchanged. A consumer-supplied `render` still wins: it receives the DOM
+properties with `aria-hidden` added and decides the host. When `aria-hidden` is
+omitted, Separator adds no `render` of its own and React Aria renders the host.
+
+React Aria Components is unstyled and does not make the Separator fill its
+parent. The design-system component owns the default length, thickness, and
+line color.
+
+## Anatomy
+
+- One React Aria Components `Separator` root.
+- One token-backed line rendered by the root; Separator has no children or
+  other visual parts.
+
+## Orientations
+
+- `horizontal` (default): extends across the full width of its parent.
+- `vertical`: extends across the full height of its parent. The parent must
+  establish a definite height for percentage height to resolve.
+
+Orientation changes the line's geometry and the semantic orientation exposed
+by React Aria. It does not change the selected size or color.
+
+## Sizes
+
+Separator supports `small`, `medium`, and `large`. Size controls line thickness
+only; it does not control the line's length.
+
+The runtime default is `small`. Thickness maps `small` to the semantic token
+`borders.sm` (1 px), `medium` to `borders.md` (2 px), and `large` to
+`borders.lg` (4 px). The exact line thickness and length are guaranteed for
+hosts without browser padding (such as `hr`, `div`, `span` and `li`). Separator
+removes the browser border and margin of every host and does not reset padding,
+so a host that has browser padding (such as `button`, `fieldset` or `ul`) keeps
+it and its line is thicker or longer.
+
+## Color
+
+`lineColor` defaults to `subtle`. It accepts the generated `ContentColor`
+values plus `inherit`. With `lineColor="inherit"`, the root takes the
+parent's computed text color through `color: inherit` and draws the line
+with `currentColor`. This needs no color token. Use `lineColor="inverse"` on
+`colors.surface.inverse`.
+
+## States
+
+Separator has no interactive, selected, disabled, validation, or focus states.
+Its visible presentation varies only by orientation, size, line color, and
+consumer length styling.
+
+## Behavior
+
+- By default, a horizontal Separator fills its parent's width and a vertical
+  Separator fills its parent's height.
+- `className` is applied to the React Aria Separator root and may override the
+  default major-axis length to create a fixed or otherwise constrained length.
+- The component preserves compatible React Aria Components Separator DOM,
+  ARIA, style, slot, render, and ref properties. `aria-hidden` is not one of
+  them, because React Aria Components does not forward it.
+- `aria-hidden` is an explicit Separator prop. When it is set, Separator adds
+  the attribute through React Aria's `render` hook and renders the host
+  element itself, selecting it as React Aria does: the host is the explicit
+  `elementType` when given and `hr` otherwise, an empty-string `elementType`
+  counts as omitted, and an `hr` host with a vertical orientation becomes `div`.
+  A consumer-supplied `render` still wins and receives the DOM properties with
+  `aria-hidden` added. `ref` reaches the rendered host in every case.
+- A vertical Separator always exposes `role="separator"` and
+  `aria-orientation="vertical"`, also when the consumer passes
+  `elementType="hr"`. For that combination Separator does not hand
+  `elementType="hr"` to React Aria, so React Aria renders its own `div` and
+  supplies the role and the orientation; the host-selection rule and the
+  `aria-hidden` path are unchanged. React Aria still computes the semantics;
+  Separator recreates none of them.
+- It sets the margin of its root to `dimensions.none`, so the default `hr`,
+  which has a browser margin, has none. Spacing around the line stays
+  contextual: the consumer sets it, and Separator has no margin option.
+- It removes the browser border of the rendered element, so the line is drawn
+  by its own thickness and color only. This applies to every host, including
+  the default `hr`, which has a browser border.
+- React Aria Components Separator accepts `className` as a string. It does not
+  provide component state for a render-prop `className` callback, so this
+  component does not add one.
+- Separator is static. It owns no application state, events, or controlled or
+  uncontrolled value.
+
+## Accessibility and motion
+
+- By default, expose the React Aria separator semantics so assistive technology
+  can perceive the boundary between content groups.
+- A vertical Separator always exposes `role="separator"` and
+  `aria-orientation="vertical"` on its rendered host, also when the consumer
+  passes `elementType="hr"` and with or without `aria-hidden`. React Aria
+  computes both, as described in the implementation foundation; horizontal is
+  the separator role's default orientation.
+- A purely decorative instance may be hidden from assistive technology with
+  Separator's `aria-hidden="true"` prop. React Aria Components does not forward
+  `aria-hidden`, so Separator adds it itself, as described in the
+  implementation foundation. Do not hide a Separator that conveys meaningful
+  grouping.
+- Separator is not interactive, focusable, or keyboard-operable and must not
+  enter the tab order.
+- Separator has no motion, so `prefers-reduced-motion` does not change it.
+- Preserve a meaningful separator line in forced-colors mode. Each supported
+  `lineColor` must meet the shared 3:1 essential non-text contrast threshold
+  against its intended adjacent surface in each supported theme. For `inherit`,
+  the parent supplies a color that meets this requirement, including a visible
+  system color in forced-colors mode.
+
+## Content guidelines
+
+- Place Separator between related groups whose boundary benefits from a
+  visible line.
+- Do not place text or other children inside Separator.
+- Prefer layout spacing when the line would not communicate a meaningful
+  grouping.
+
+## Public API
+
+Unchanged Separator props are inherited from React Aria Components 1.22.1's
+`SeparatorProps` type in `react-aria-components`; the wrapper intersects that
+type with `RefAttributes<HTMLElement>` and adds `lineColor` and `size`. The
+inherited API includes `orientation`, `elementType`, `className`, `style`,
+`slot`, `render`, and other supported DOM attributes. `aria-hidden` also keeps
+its inherited type; because React Aria does not place it on the rendered host,
+the wrapper applies it through the primitive's `render` callback. No inherited
+properties or event callbacks are repeated in this table.
+
+| Prop        | Type                                                                                                                         | Default  | Description                                                             |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------- |
+| `lineColor` | `ContentColor` (`brand \| error \| inverse \| neutral \| primary \| secondary \| subtle \| success \| warning`) `\| inherit` | `subtle` | Selects the line color, or `inherit` to follow the parent's text color. |
+| `size`      | `small \| medium \| large`                                                                                                   | `small`  | Selects the token-backed line thickness; it does not change length.     |
+
+## Token contract
+
+`lineColor` uses one Separator component alias for each `ContentColor` role.
+`inherit` is declared on this prop and uses `currentColor` without a color
+alias. It is outside the generated palette.
+
+| `ContentColor` | Separator token                  | Semantic alias             | Intended surface         |
+| -------------- | -------------------------------- | -------------------------- | ------------------------ |
+| `primary`      | `separator.line-color.primary`   | `colors.content.primary`   | `colors.surface.default` |
+| `secondary`    | `separator.line-color.secondary` | `colors.content.secondary` | `colors.surface.default` |
+| `subtle`       | `separator.line-color.subtle`    | `colors.content.subtle`    | `colors.surface.default` |
+| `inverse`      | `separator.line-color.inverse`   | `colors.content.inverse`   | `colors.surface.inverse` |
+| `brand`        | `separator.line-color.brand`     | `colors.content.brand`     | `colors.surface.default` |
+| `error`        | `separator.line-color.error`     | `colors.content.error`     | `colors.surface.default` |
+| `neutral`      | `separator.line-color.neutral`   | `colors.content.neutral`   | `colors.surface.default` |
+| `success`      | `separator.line-color.success`   | `colors.content.success`   | `colors.surface.default` |
+| `warning`      | `separator.line-color.warning`   | `colors.content.warning`   | `colors.surface.default` |
+
+Separator thickness uses component aliases to the semantic border
+roles:
+
+| Separator size | Thickness token              | Semantic alias | Resolved value |
+| -------------- | ---------------------------- | -------------- | -------------- |
+| `small`        | `separator.small.thickness`  | `borders.sm`   | 1 px           |
+| `medium`       | `separator.medium.thickness` | `borders.md`   | 2 px           |
+| `large`        | `separator.large.thickness`  | `borders.lg`   | 4 px           |
+
+Separator consumes one shared semantic dimension role, `dimensions.none`, as the
+margin of its root, whatever its `orientation`, `size`, `lineColor`, or
+`elementType`. It reads the existing `dimensions.none` role and adds no
+component token for it.
+
+The full-parent default length is percentage-based layout behavior and does not
+need a design token. Separator needs no radius, typography, focus, state, or
+motion tokens, and the shared `dimensions.none` role above is its only spacing
+role.
+
+Contrast review covers each line against its intended adjacent surface in both
+themes, including `neutral` on both the default surface and the canvas used
+for the visual examples. Use the inverse line color on the inverse surface.
+
+## Required examples
+
+- Default horizontal Separator between two content groups.
+- Horizontal and vertical orientations in parent containers whose dimensions
+  make the full-parent behavior visible.
+- Small, medium, and large thicknesses.
+- Each supported `ContentColor` value on its intended adjacent surface.
+- `lineColor="inherit"` with parents that supply different text colors.
+- Horizontal and vertical Separators whose lengths are constrained with a
+  consumer `className`.
+- A semantic Separator and a purely decorative, assistive-technology-hidden
+  Separator in contexts that justify the distinction.
+
+## Required checks
+
+- Storybook accessibility checks cover every documented example.
+- The default orientation is horizontal.
+- Without `elementType`, the horizontal host is `hr` and the vertical host is
+  `div`, following React Aria Components behavior.
+- Both host forms expose separator semantics and vertical orientation is
+  conveyed correctly.
+- An empty `elementType` counts as omitted and renders the default `hr` for a
+  horizontal Separator, with and without `aria-hidden`.
+- Meaningful Separators remain exposed to assistive technology; explicitly
+  decorative instances are hidden.
+- With `aria-hidden`, a vertical Separator without `elementType` renders a
+  `div` host that carries `aria-hidden` and keeps the separator role and
+  `aria-orientation="vertical"` supplied by React Aria.
+- With `aria-hidden` and an explicit `elementType` but no `render`, an explicit
+  non-`hr` element is the host and carries `aria-hidden`.
+- An explicit `elementType="hr"` with `orientation="vertical"` renders a `div`
+  that carries `role="separator"` and `aria-orientation="vertical"`, both
+  without `aria-hidden` and with it; with `aria-hidden` the `div` also carries
+  `aria-hidden`.
+- With `aria-hidden`, `ref` receives the rendered host element, for both the
+  horizontal and the vertical default hosts.
+- With `aria-hidden` and a consumer `render`, the consumer's function receives
+  the DOM properties including `aria-hidden`, and the element it returns is
+  rendered instead of Separator's own host.
+- Separator sets the margin of its root to `dimensions.none`: the computed
+  margin is 0 on every side for the default horizontal `hr` and for a vertical
+  Separator.
+- Separator removes the browser border of the rendered element: the computed
+  border width is 0 on every side for the default horizontal `hr`, which has a
+  browser border, and for a vertical Separator.
+- Separator has no tab stop or keyboard interaction.
+- Horizontal and vertical instances fill their parent's width and height,
+  respectively, when the parent provides the required dimensions.
+- Consumer `className` can constrain the major-axis length without changing
+  orientation, thickness, color, or semantics.
+- Each size and explicit `ContentColor` uses its token-backed role. Type-check
+  the shared values and `inherit`; reject `info`, `information`, and
+  unrestricted strings.
+- With `lineColor="inherit"`, verify the line's computed color matches and
+  tracks the parent's text color without a line-color token. Cover inherited
+  system color and line visibility in forced-colors mode.
+- The runtime defaults are `size="small"` and `lineColor="subtle"`.
+- Thickness maps `small` to `borders.sm` (1 px), `medium` to `borders.md`
+  (2 px), and `large` to `borders.lg` (4 px).
+- Supported color and surface pairings meet non-text contrast requirements in
+  light theme, dark theme, and forced-colors mode.
+- No motion is introduced.
+
+### Visual tests
+
+`Separator.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+| Screenshot                       | Props                                                                                                                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `separator-{orientation}-{size}` | Every `orientation` (`horizontal`, `vertical`) with every `size` (`small`, `medium`, `large`) and the default `lineColor`. The horizontal Separator sits in a 160px-wide parent and the vertical one in a 64px-tall parent. |
+| `separator-line-colors`          | Every `ContentColor` at `size="medium"`, each labeled with its name. Show `inverse` on the inverse surface and the other colors on the canvas surface. Include `inherit` under a parent with a visible text color.          |
+
+## Acceptance criteria
+
+- Separator composes React Aria Components `Separator` and preserves its
+  documented orientation and host-element behavior.
+- The public orientations are `horizontal` and `vertical`, with `horizontal`
+  as the default.
+- `lineColor` accepts the generated `ContentColor` and follows the parent's
+  computed text color when set to `inherit`.
+- `lineColor` defaults to `subtle`.
+- The public sizes are `small`, `medium`, and `large`; each controls thickness
+  only. `size` defaults to `small`, with `small` mapped to `borders.sm` (1 px),
+  `medium` to `borders.md` (2 px), and `large` to `borders.lg` (4 px).
+- Horizontal Separator fills parent width and vertical Separator fills parent
+  height by default; a consumer string `className` can constrain that length.
+- The component is a leaf with no children, interaction, focus, keyboard
+  behavior, form participation, or motion.
+- Semantic and decorative use follows the documented assistive-technology
+  behavior.
+- A vertical Separator always exposes `role="separator"` and
+  `aria-orientation="vertical"`, also with an explicit `elementType="hr"`.
+- The root has a margin of `dimensions.none`, and spacing around the line stays
+  contextual.
+- The root has no browser border, so the line is drawn by its own thickness and
+  color only.
+- Visual values use tokens and meet the shared contrast and
+  forced-colors requirements.
+
+## Workflow status
+
+The user approved the shared `ContentColor` and line inheritance specification
+revision on 2026-12-03 and the resolved neutral line role on 2026-12-04.
+Penpot token synchronization passed on 2026-12-04 in `02 - Components`,
+with exact catalog parity and no unresolved tokens in either theme.
+The 54 revised Separator variants and inherited-color examples were approved
+in Penpot on 2026-12-04. React implementation is authorized.

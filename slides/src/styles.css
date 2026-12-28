@@ -1,0 +1,1381 @@
+body {
+  margin: 0;
+  background-color: var(--colors-surface-canvas);
+  color: var(--colors-content-primary);
+  font: var(--typography-content-md-font);
+}
+
+/* Text from Notion */
+
+.blocks {
+  --link-text-decoration: underline;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dimensions-md);
+  font: var(--typography-fluid-content-md-font);
+  overflow-wrap: break-word;
+}
+
+.blocks[data-mode='page'] > :is(h2, h3) {
+  margin-block-start: var(--dimensions-md);
+}
+
+.blocks :is(h2, h3, h4, p, blockquote) {
+  margin-block: 0;
+}
+
+.blocks > :is(p, ul, ol) {
+  max-inline-size: 75ch;
+}
+
+.blocks :is(ul, ol) {
+  display: grid;
+  margin: 0;
+  padding-inline-start: var(--dimensions-lg);
+  gap: var(--dimensions-sm);
+}
+
+.blocks li > .blocks {
+  margin-block-start: var(--dimensions-sm);
+}
+
+.blocks strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.blocks blockquote {
+  padding: var(--dimensions-lg);
+  border-radius: var(--radius-12);
+  margin-inline: 0;
+  background-color: var(--colors-brand-subtle);
+}
+
+.blocks :is(p, li, td, th, blockquote, button, h2, h3, span) > code,
+.blocks strong > code {
+  padding-inline: 0.3em;
+  border-radius: var(--radius-4);
+  background-color: var(--colors-surface-subtle);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border: var(--borders-sm) solid var(--colors-border-subtle);
+  border-radius: var(--radius-12);
+  background-color: var(--colors-surface-subtle);
+}
+
+.code pre {
+  margin: 0;
+  padding: var(--dimensions-md);
+  overflow-x: auto;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.code > button {
+  min-inline-size: 5rem;
+  margin: var(--dimensions-sm);
+}
+
+/* What people type is dark like a terminal, in both themes. What they get back is light. */
+.code[data-typed] {
+  align-items: center;
+  border-color: var(--colors-neutral-800);
+  background-color: var(--colors-neutral-900);
+  color: var(--colors-neutral-50);
+}
+
+.code[data-typed] pre {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  padding-block-start: var(--dimensions-xs);
+}
+
+/* Long lines are shown in full, and copied as one line. Aligned results are never cut. */
+.exercise .code pre:not([data-lang='txt']) {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+[data-theme='dark'] .code[data-typed] {
+  border-color: var(--colors-neutral-700);
+  background-color: var(--colors-neutral-950);
+}
+
+.code-label {
+  padding-inline-start: var(--dimensions-md);
+  color: var(--colors-neutral-300);
+  font: var(--typography-content-sm-font);
+}
+
+.table {
+  overflow-x: auto;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+:is(th, td) {
+  padding: var(--dimensions-sm) var(--dimensions-12);
+  border-block-end: var(--borders-sm) solid var(--colors-border-subtle);
+  text-align: start;
+  vertical-align: top;
+}
+
+th {
+  font-weight: var(--font-weight-semibold);
+}
+
+tbody th {
+  min-inline-size: 7em;
+}
+
+thead :is(th, td) {
+  border-block-end-color: var(--colors-border-default);
+}
+
+.toggles {
+  display: grid;
+  gap: var(--dimensions-sm);
+}
+
+.toggles .toggle {
+  --card-background: var(--colors-surface-elevated);
+  --card-border: var(--colors-border-subtle);
+
+  padding: var(--dimensions-xs);
+  box-shadow: none;
+}
+
+.toggles .speaker-notes {
+  background-color: var(--colors-surface-subtle);
+}
+
+.toggles .toggle[class*='tone-'] {
+  --card-background: var(--tone-surface);
+  --card-border: var(--tone-border);
+}
+
+.bar {
+  display: block;
+  max-inline-size: 10rem;
+  margin-block-start: var(--dimensions-6);
+  border-radius: var(--radius-4);
+  background-color: var(--colors-brand-subtle);
+}
+
+.bar > span {
+  display: block;
+  min-inline-size: 2px;
+  block-size: 0.375rem;
+  border-radius: var(--radius-4);
+  background-color: var(--colors-brand-default);
+}
+
+.flow {
+  display: grid;
+  gap: var(--dimensions-12);
+}
+
+.flow .flow-steps {
+  padding: 0;
+  gap: var(--dimensions-xl);
+}
+
+.flow-node {
+  display: grid;
+  box-sizing: border-box;
+  block-size: 100%;
+  min-block-size: 4rem;
+  padding: var(--dimensions-sm);
+  border-radius: var(--radius-8);
+  background-color: var(--colors-surface-default);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  place-items: center;
+  text-align: center;
+}
+
+.flow li:last-child .flow-node {
+  background-color: var(--tone-content);
+  color: var(--colors-surface-default);
+}
+
+/* Color families of the design tokens */
+
+.tone-brand {
+  --tone-surface: var(--colors-brand-subtle);
+  --tone-border: color-mix(in srgb, var(--colors-brand-default) 28%, transparent);
+  --tone-content: var(--colors-content-brand);
+  --tone-strong: var(--colors-brand-default);
+}
+
+.tone-information {
+  --tone-surface: var(--colors-surface-information);
+  --tone-border: var(--colors-border-information);
+  --tone-content: var(--alert-information-content);
+  --tone-strong: var(--colors-blue-600);
+}
+
+.tone-success {
+  --tone-surface: var(--colors-surface-success);
+  --tone-border: var(--colors-border-success);
+  --tone-content: var(--colors-content-success);
+  --tone-strong: var(--colors-green-600);
+}
+
+.tone-warning {
+  --tone-surface: var(--colors-surface-warning);
+  --tone-border: var(--colors-border-warning);
+  --tone-content: var(--colors-content-warning);
+  --tone-strong: var(--colors-amber-600);
+}
+
+.tone-error {
+  --tone-surface: var(--colors-surface-error);
+  --tone-border: var(--colors-border-error);
+  --tone-content: var(--colors-content-error);
+  --tone-strong: var(--colors-red-600);
+}
+
+.tone-neutral {
+  --tone-surface: var(--colors-surface-subtle);
+  --tone-border: var(--colors-border-subtle);
+  --tone-content: var(--colors-content-primary);
+  --tone-strong: var(--colors-content-primary);
+}
+
+/* On a dark background, the strong color of each family is a lighter one. */
+
+[data-theme='dark'] .tone-information {
+  --tone-strong: var(--colors-blue-400);
+}
+
+[data-theme='dark'] .tone-success {
+  --tone-strong: var(--colors-green-400);
+}
+
+[data-theme='dark'] .tone-warning {
+  --tone-strong: var(--colors-amber-400);
+}
+
+[data-theme='dark'] .tone-error {
+  --tone-strong: var(--colors-red-400);
+}
+
+/* Slides */
+
+.deck {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: 100dvh;
+}
+
+.deck-slide {
+  padding: clamp(1.25rem, 3vw, 4.5rem);
+  overflow: auto;
+  background-color: var(--colors-surface-default);
+}
+
+.deck-content {
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dimensions-20);
+}
+
+.deck-content :is(h1, h2, p, blockquote, ul, ol) {
+  margin: 0;
+}
+
+.deck-content h1 {
+  color: var(--tone-strong);
+  text-wrap: balance;
+}
+
+.deck-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dimensions-sm) var(--dimensions-md);
+}
+
+.deck-title-link {
+  --link-content-default: var(--colors-surface-default);
+  --link-content-hover: var(--colors-surface-default);
+  --link-content-pressed: var(--colors-surface-default);
+  --link-text-decoration: none;
+
+  padding: var(--dimensions-sm) var(--dimensions-md);
+  border-radius: var(--radius-8);
+  background-color: var(--tone-content);
+  font-weight: var(--font-weight-semibold);
+}
+
+.deck-title-link:hover {
+  background-color: var(--tone-strong);
+}
+
+.deck-content .blocks {
+  /* The zoom already adapts slides to the screen, so their text has a fixed size. */
+  --typography-fluid-content-md-font: var(--typography-content-md-font);
+}
+
+.deck-content .blocks > :is(p, ul, ol) {
+  max-inline-size: none;
+  text-wrap: pretty;
+}
+
+.slide-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: var(--dimensions-md);
+}
+
+.deck-tabs {
+  --tabs-panel-padding: 0;
+
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--dimensions-md);
+}
+
+.deck-tabs [role='tabpanel'] {
+  display: grid;
+}
+
+/* The first and the last slide, on the brand color */
+
+.deck-slide[data-strong] {
+  background-color: var(--colors-brand-default);
+  color: var(--colors-brand-on-brand);
+}
+
+.deck-slide[data-strong] h1 {
+  color: inherit;
+}
+
+.deck-slide[data-strong] .panel {
+  --card-background: var(--colors-surface-default);
+  --card-border: transparent;
+}
+
+.deck-slide[data-cover] .deck-content {
+  grid-template-rows: 1fr auto auto 1fr;
+  grid-template-columns: 1fr 22rem;
+  column-gap: var(--dimensions-2xl);
+}
+
+.deck-slide[data-cover] .deck-title {
+  grid-row: 2;
+}
+
+.deck-slide[data-cover] h1 {
+  font-size: 4rem;
+  line-height: 1.05;
+}
+
+.deck-slide[data-cover] .slide-body {
+  display: contents;
+}
+
+.deck-slide[data-cover] .blocks {
+  grid-row: 3;
+  grid-column: 1;
+}
+
+.deck-slide[data-cover] .blocks p {
+  color: inherit;
+  font-size: 1.25rem;
+}
+
+.cover-art {
+  grid-row: 1 / -1;
+  grid-column: 2;
+  align-self: center;
+  font: var(--typography-title-sm-font);
+}
+
+.cover-art,
+.cover-art div {
+  display: grid;
+  padding: var(--dimensions-20);
+  gap: var(--dimensions-20);
+  border-radius: 2rem;
+  background-color: color-mix(in srgb, var(--colors-brand-on-brand) 14%, transparent);
+}
+
+.cover-art div div {
+  min-block-size: 6.5rem;
+  background-color: var(--colors-brand-on-brand);
+  color: var(--colors-brand-default);
+  place-content: center;
+}
+
+/* Panels: the Card of the library, in a color family */
+
+:is(.deck-content, .exercise) .panel {
+  --card-background: var(--tone-surface);
+  --card-border: var(--tone-border);
+  --card-padding: var(--dimensions-md);
+
+  display: grid;
+  block-size: 100%;
+  box-sizing: border-box;
+  align-content: start;
+  gap: var(--dimensions-sm);
+  box-shadow: none;
+  color: var(--colors-content-primary);
+  font: var(--typography-content-sm-font);
+}
+
+/* Without a color family of its own, a Card stays white. */
+:is(.deck-content, .exercise) .panel:not([class*='tone-']) {
+  --card-background: var(--colors-surface-elevated);
+  --card-border: var(--colors-border-subtle);
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--dimensions-sm);
+}
+
+/* A long title next to a number: the number stays on the first line. */
+.panel-title:has(.step-number) {
+  align-items: baseline;
+}
+
+.panel[class*='tone-'] .panel-title {
+  color: var(--tone-strong);
+}
+
+.step-number {
+  display: inline-grid;
+  flex: none;
+  block-size: 1.75em;
+  min-inline-size: 1.75em;
+  border-radius: var(--radius-rounded);
+  background-color: var(--tone-content);
+  color: var(--colors-surface-default);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  place-items: center;
+}
+
+.panel .command {
+  display: block;
+  padding: var(--dimensions-sm) var(--dimensions-12);
+  border-radius: var(--radius-8);
+  background-color: var(--colors-surface-inverse);
+  color: var(--colors-content-inverse);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.panel :is(p, li, span) > code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dimensions-6);
+}
+
+.label {
+  margin-block-start: var(--dimensions-xs);
+  color: var(--colors-content-secondary);
+}
+
+.flow-steps,
+.card-grid,
+.phases,
+.quiz,
+.board,
+.lines {
+  display: grid;
+  padding: 0;
+  gap: var(--dimensions-12);
+  list-style: none;
+}
+
+/* Steps from left to right */
+
+.flow-steps {
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--dimensions-xl);
+}
+
+.flow-steps li {
+  position: relative;
+}
+
+.flow-steps .panel {
+  --card-padding: var(--dimensions-20);
+
+  gap: var(--dimensions-12);
+  font: var(--typography-content-md-font);
+}
+
+.flow-arrow {
+  position: absolute;
+  inset-block-start: calc(50% - 0.75rem);
+  inset-inline-start: -1.75rem;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  color: var(--colors-content-secondary);
+}
+
+/* Grids of Cards */
+
+.card-grid[data-columns='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.card-grid[data-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.card-grid[data-first-wide] > :first-child {
+  grid-column: span 2;
+}
+
+.deck-content .card-grid[data-columns='2'] .panel {
+  font: var(--typography-content-md-font);
+}
+
+.labeled-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--dimensions-sm);
+}
+
+.lines li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--dimensions-sm);
+}
+
+ul.lines > li::before {
+  flex: none;
+  align-self: start;
+  inline-size: 0.4em;
+  block-size: 0.4em;
+  margin-block-start: 0.55em;
+  border-radius: var(--radius-rounded);
+  background-color: var(--tone-content);
+  content: '';
+}
+
+.lines {
+  gap: var(--dimensions-sm);
+}
+
+/* Tables that compare */
+
+/* Cuts the empty space that the table adds on both sides of its columns. */
+.view {
+  overflow-x: clip;
+}
+
+.deck-content table {
+  font: var(--typography-content-sm-font);
+}
+
+.compare {
+  inline-size: calc(100% + 2 * var(--dimensions-12));
+  margin-inline: calc(-1 * var(--dimensions-12));
+  border-collapse: separate;
+  border-spacing: var(--dimensions-12) 0;
+  table-layout: fixed;
+}
+
+.compare :is(th, td) {
+  padding: var(--dimensions-sm) var(--dimensions-md);
+  border: 0;
+}
+
+.compare tr > :first-child {
+  inline-size: 6.5rem;
+  min-inline-size: 0;
+  padding-inline: 0;
+  color: var(--colors-content-secondary);
+}
+
+.compare [class*='tone-'] {
+  border-inline: var(--borders-sm) solid var(--tone-border);
+  background-color: var(--tone-surface);
+}
+
+.compare thead [class*='tone-'] {
+  padding-block-start: var(--dimensions-12);
+  border-block-start: var(--borders-sm) solid var(--tone-border);
+  border-start-start-radius: var(--radius-12);
+  border-start-end-radius: var(--radius-12);
+  color: var(--tone-strong);
+  font: var(--typography-title-sm-font);
+}
+
+.compare tbody tr:last-child [class*='tone-'] {
+  padding-block-end: var(--dimensions-md);
+  border-block-end: var(--borders-sm) solid var(--tone-border);
+  border-end-start-radius: var(--radius-12);
+  border-end-end-radius: var(--radius-12);
+}
+
+.compare-title,
+.output {
+  display: flex;
+  align-items: center;
+  gap: var(--dimensions-sm);
+}
+
+.compare-title svg,
+.output > svg {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+.rows :is(th, td) {
+  padding-block: var(--dimensions-10);
+  vertical-align: middle;
+}
+
+.rows thead th {
+  color: var(--colors-content-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+.rows .chips {
+  flex-wrap: nowrap;
+}
+
+.input-output tbody th {
+  inline-size: 12.5rem;
+}
+
+.needs tbody th {
+  white-space: nowrap;
+}
+
+.rows tbody th {
+  font: var(--typography-content-md-font);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Quizzes */
+
+.quiz {
+  gap: var(--dimensions-sm);
+}
+
+.deck-content .statement {
+  --card-padding: var(--dimensions-4) var(--dimensions-md);
+
+  /* Room for the explanation, so that the other lines don't move when it appears. */
+  min-block-size: 3.375rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+}
+
+.statement h2 {
+  font-size: 1.0625rem;
+}
+
+.board {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--dimensions-sm);
+}
+
+.deck-content .board .panel {
+  --card-padding: var(--dimensions-12);
+
+  min-block-size: 14.125rem;
+}
+
+/* These titles are smaller, so they need the darker color to stay readable. */
+.deck-content .board .panel-title {
+  color: var(--tone-content);
+}
+
+.board .panel-title h2 {
+  font-size: 1rem;
+}
+
+.board-answer {
+  display: grid;
+  min-block-size: 5.125rem;
+  align-items: center;
+}
+
+/* What an agent is */
+
+.deck-content .definition {
+  padding: var(--dimensions-lg) var(--dimensions-xl);
+  border-radius: var(--radius-16);
+  background-color: var(--colors-brand-default);
+  color: var(--colors-brand-on-brand);
+  font: var(--typography-title-md-font);
+  text-wrap: pretty;
+}
+
+.labeled-row {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--dimensions-md);
+}
+
+.formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dimensions-md);
+  font: var(--typography-title-md-font);
+}
+
+.formula strong {
+  padding: var(--dimensions-md) var(--dimensions-xl);
+  border: var(--borders-md) solid var(--tone-border);
+  border-radius: var(--radius-12);
+  background-color: var(--tone-surface);
+  color: var(--tone-content);
+  font-weight: inherit;
+}
+
+.formula .formula-result {
+  border-color: transparent;
+  background-color: var(--colors-surface-inverse);
+  color: var(--colors-content-inverse);
+}
+
+.phases {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Costs */
+
+.costs > .panel {
+  grid-template-rows: auto 1fr;
+}
+
+.costs {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: var(--dimensions-12);
+}
+
+.code-and-text {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.3fr 1fr;
+  gap: var(--dimensions-lg);
+}
+
+.stack {
+  display: grid;
+  gap: var(--dimensions-12);
+}
+
+.cost-bars {
+  block-size: 100%;
+}
+
+.cost-bars :is(th, td) {
+  padding: var(--dimensions-sm) 0;
+  border: 0;
+  vertical-align: middle;
+}
+
+.cost-bars th {
+  inline-size: 8rem;
+  padding-inline-end: var(--dimensions-12);
+  font-weight: var(--font-weight-regular);
+}
+
+.cost-bars tbody td {
+  border-inline-start: var(--borders-sm) solid var(--colors-border-default);
+}
+
+.cost-line {
+  display: flex;
+  align-items: center;
+  gap: var(--dimensions-sm);
+}
+
+.cost-bar {
+  block-size: 1.25rem;
+  border-start-end-radius: var(--radius-4);
+  border-end-end-radius: var(--radius-4);
+  background-color: var(--colors-brand-default);
+}
+
+.cost-bars tfoot :is(th, td) {
+  padding-block-start: var(--dimensions-md);
+  font: var(--typography-title-md-font);
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dimensions-12);
+}
+
+.answers > *,
+.answers > * > * {
+  block-size: 100%;
+}
+
+.answer {
+  display: grid;
+  gap: var(--dimensions-md);
+}
+
+.answer-text {
+  font: var(--typography-title-sm-font);
+}
+
+.deck-content .code {
+  border: 0;
+  background-color: var(--colors-surface-inverse);
+  color: var(--colors-content-inverse);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On a phone, everything is in one column. */
+@container (width < 640px) {
+  .flow-steps,
+  .card-grid[data-columns],
+  .phases,
+  .board,
+  .costs,
+  .code-and-text,
+  .answers,
+  .labeled-row {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-grid[data-first-wide] > :first-child {
+    grid-column: auto;
+  }
+
+  /* Steps are under each other, so the arrows point down. */
+  .flow-arrow {
+    inset-block-start: -1.75rem;
+    inset-inline-start: calc(50% - 0.75rem);
+    rotate: 90deg;
+  }
+
+  .flow-node {
+    min-block-size: 0;
+  }
+
+  .exercise .step-body .table :is(th, td) {
+    min-inline-size: 0;
+    padding-inline: var(--dimensions-6);
+    font-size: 0.875rem;
+  }
+
+  .exercise .step-body .table code {
+    padding-inline: 0;
+    background-color: transparent;
+    overflow-wrap: anywhere;
+  }
+
+  .deck-content .board .panel {
+    min-block-size: 0;
+  }
+
+  .rows :is(tbody, tr, th, td) {
+    display: block;
+    border: 0;
+    white-space: normal;
+  }
+
+  .deck-content .rows :is(th, td) {
+    inline-size: auto;
+    padding: var(--dimensions-xs) 0;
+  }
+
+  .rows thead {
+    display: none;
+  }
+
+  .rows tbody tr {
+    padding-block: var(--dimensions-sm);
+    border-block-end: var(--borders-sm) solid var(--colors-border-subtle);
+  }
+
+  .rows .chips {
+    flex-wrap: wrap;
+  }
+
+  .compare {
+    overflow-wrap: anywhere;
+  }
+
+  .compare :is(th, td) {
+    padding-inline: var(--dimensions-sm);
+  }
+
+  .compare tr > :first-child {
+    inline-size: 5.5rem;
+  }
+
+  /* The exercise has whole sentences: the name of each row goes above its two cells. */
+  .exercise .compare tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--dimensions-sm);
+  }
+
+  .exercise .compare tr > :first-child {
+    inline-size: auto;
+    grid-column: span 2;
+  }
+
+  .exercise .compare :is(thead, tbody) {
+    display: block;
+  }
+}
+
+@media (width < 700px) {
+  .deck-slide[data-cover] .deck-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deck-slide[data-cover] h1 {
+    font-size: 3rem;
+  }
+
+  .cover-art {
+    grid-row: 4;
+    grid-column: 1;
+  }
+}
+
+/* Under the slide */
+
+.deck-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--dimensions-xs) var(--dimensions-md);
+  gap: var(--dimensions-xs) var(--dimensions-lg);
+  border-block-start: var(--borders-sm) solid var(--colors-border-subtle);
+}
+
+.deck-bar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dimensions-xs) var(--dimensions-sm);
+}
+
+.deck-bar .deck-bar-slider {
+  inline-size: 14rem;
+}
+
+/* The slide number is already next to it. */
+.deck-bar-slider output {
+  display: none;
+}
+
+/* In full screen, people only see where they are. */
+@media (display-mode: fullscreen) {
+  .deck-bar-tools:not(:hover, :focus-within) {
+    opacity: 0;
+  }
+}
+
+/* The dialog itself gets the focus when it opens: its border shows it well enough. */
+.overview [role='dialog'] {
+  outline: none;
+}
+
+.overview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.overview-chapters {
+  columns: 2;
+  column-gap: var(--dimensions-lg);
+}
+
+.overview-chapters section {
+  margin-block-end: var(--dimensions-md);
+  break-inside: avoid;
+}
+
+.overview-chapters h3 {
+  color: var(--tone-content);
+}
+
+:is(.overview-header h2, .overview-chapters h3, .overview-chapters ol) {
+  margin: 0;
+}
+
+.overview-chapters ol {
+  padding-inline-start: var(--dimensions-lg);
+}
+
+/* Speaker notes window */
+
+.notes {
+  display: grid;
+  max-inline-size: var(--size-content-lg);
+  margin-inline: auto;
+  padding: var(--dimensions-lg);
+  gap: var(--dimensions-lg);
+}
+
+.notes main {
+  display: grid;
+  gap: var(--dimensions-md);
+}
+
+.notes :is(h1, .notes-next p) {
+  margin: 0;
+}
+
+.notes-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dimensions-md);
+}
+
+.timer {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Exercise */
+
+.exercise {
+  --app-shell-header-background: var(--colors-surface-default);
+  --app-shell-nav-background: var(--colors-surface-default);
+}
+
+.exercise-header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-block-end: var(--borders-sm) solid var(--colors-border-subtle);
+  gap: var(--dimensions-sm) var(--dimensions-lg);
+}
+
+.exercise-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dimensions-sm) var(--dimensions-md);
+}
+
+.exercise .app-shell-content {
+  container-type: inline-size;
+  max-inline-size: var(--size-content-lg);
+}
+
+.exercise :is(h1, h2, p, ul, ol) {
+  margin: 0;
+}
+
+/* List of steps */
+
+.app-shell-nav-wide.exercise-nav {
+  padding: var(--dimensions-lg) var(--dimensions-md);
+  border-inline-end: var(--borders-sm) solid var(--colors-border-subtle);
+}
+
+.exercise-nav section + section {
+  margin-block-start: var(--dimensions-lg);
+}
+
+.exercise-nav h2 {
+  padding-inline-start: var(--dimensions-sm);
+  margin-block-end: var(--dimensions-xs);
+  color: var(--tone-content);
+}
+
+.exercise-nav .app-shell-nav-list {
+  gap: var(--dimensions-2);
+}
+
+.exercise-nav li > * {
+  --link-content-default: var(--colors-content-primary);
+  --link-content-hover: var(--tone-content);
+  --link-content-pressed: var(--tone-content);
+  --link-content-current: var(--tone-content);
+  --link-text-decoration: none;
+
+  box-sizing: border-box;
+  inline-size: 100%;
+  border-radius: var(--radius-8);
+}
+
+/* The library puts the content of a link in a span of its own. */
+.exercise .exercise-nav li > * > span {
+  display: flex;
+  align-items: center;
+  padding: var(--dimensions-6) var(--dimensions-sm);
+  font: var(--typography-content-sm-font);
+  gap: var(--dimensions-10);
+}
+
+.exercise-nav li > a:hover {
+  background-color: var(--colors-surface-subtle);
+}
+
+.exercise-nav li > [aria-current] {
+  background-color: var(--tone-surface);
+}
+
+.exercise .exercise-nav li > [aria-current] > span {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Steps still to come are outlined, the others are filled. */
+.exercise-nav .step-number {
+  box-sizing: border-box;
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  min-inline-size: 0;
+  border: var(--borders-md) solid var(--tone-border);
+  background-color: transparent;
+  color: var(--tone-content);
+}
+
+.exercise-nav :is([data-is-past], [aria-current]) .step-number {
+  border-color: transparent;
+  background-color: var(--tone-content);
+  color: var(--colors-surface-default);
+}
+
+/* Steps without a number have a smaller mark, centered under the others. */
+.exercise-nav .step-number:empty {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  margin-inline: 0.4375rem;
+}
+
+/* Title of a step */
+
+.step-title {
+  display: grid;
+  padding: var(--dimensions-xl);
+  border: var(--borders-sm) solid var(--tone-border);
+  border-radius: var(--radius-16);
+  background-color: var(--tone-surface);
+  font: var(--typography-content-lg-font);
+  gap: var(--dimensions-md);
+}
+
+.step-title h1 {
+  display: flex;
+  align-items: center;
+  color: var(--tone-strong);
+  gap: var(--dimensions-md);
+  text-wrap: balance;
+}
+
+.step-title .step-number {
+  font-size: 0.8em;
+}
+
+.step-title[data-strong] {
+  border-color: transparent;
+  background-color: var(--colors-brand-default);
+  color: var(--colors-brand-on-brand);
+}
+
+.step-title[data-strong] h1 {
+  color: inherit;
+}
+
+/* Text of a step */
+
+.step-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dimensions-md);
+}
+
+.exercise .blocks > :is(h2, h3) {
+  margin-block-start: var(--dimensions-xl);
+  color: var(--tone-strong);
+}
+
+.exercise .step-body > :first-child .blocks > :first-child {
+  margin-block-start: 0;
+}
+
+.exercise .blocks ol:not(.flow-steps) {
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.exercise .blocks ol:not(.flow-steps) > li {
+  position: relative;
+  padding-inline-start: 2.25rem;
+  counter-increment: step;
+}
+
+.exercise .blocks ol:not(.flow-steps) > li::before {
+  position: absolute;
+  display: grid;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--radius-rounded);
+  background-color: var(--tone-content);
+  color: var(--colors-surface-default);
+  content: counter(step);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  inset-inline-start: 0;
+  line-height: 1;
+  place-items: center;
+}
+
+.exercise .blocks ul > li::marker {
+  color: var(--tone-strong);
+}
+
+/* The answer of a model looks like a message. */
+.exercise blockquote {
+  border: var(--borders-sm) solid var(--colors-border-subtle);
+  border-radius: var(--radius-16);
+  border-end-start-radius: var(--radius-4);
+  background-color: var(--colors-surface-elevated);
+}
+
+.exercise .table {
+  border: var(--borders-sm) solid var(--colors-border-subtle);
+  border-radius: var(--radius-12);
+}
+
+.exercise .table :is(th, td) {
+  padding: var(--dimensions-10) var(--dimensions-md);
+}
+
+.exercise .table thead :is(th, td) {
+  border-block-end-color: var(--tone-border);
+  background-color: var(--tone-surface);
+  color: var(--tone-content);
+}
+
+.exercise .table tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+.exercise .panel {
+  --card-padding: var(--dimensions-20);
+
+  font: var(--typography-fluid-content-md-font);
+}
+
+.exercise .panel :is(p, li) > code {
+  padding-inline: 0.3em;
+  border-radius: var(--radius-4);
+  background-color: var(--colors-surface-default);
+}
+
+.panel-title > svg {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+.exercise .panel > .blocks {
+  margin-block-start: var(--dimensions-xs);
+}
+
+.exercise .panel .code:not([data-typed]) {
+  background-color: var(--colors-surface-default);
+}
+
+/* Previous and next step */
+
+.exercise-next {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: var(--dimensions-lg);
+  gap: var(--dimensions-12);
+}
+
+.exercise-next .step-link {
+  --link-content-default: var(--tone-content);
+  --link-content-hover: var(--tone-content);
+  --link-content-pressed: var(--tone-content);
+  --link-text-decoration: none;
+
+  box-sizing: border-box;
+  align-items: flex-start;
+  border: var(--borders-sm) solid var(--tone-border);
+  border-radius: var(--radius-12);
+}
+
+.exercise .exercise-next .step-link > span {
+  display: grid;
+  inline-size: 100%;
+  padding: var(--dimensions-md) var(--dimensions-20);
+  font: var(--typography-title-sm-font);
+  gap: var(--dimensions-xs);
+}
+
+.exercise-next small {
+  font: var(--typography-content-sm-font);
+}
+
+.exercise-next .step-link-next {
+  grid-column: 2;
+  background-color: var(--tone-surface);
+  text-align: end;
+}
+
+.exercise-next .step-link:hover {
+  border-color: var(--tone-content);
+}
+
+@media (width >= 48.0625em) {
+  .exercise.app-shell {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+}
+
+@media (width < 48.0625em) {
+  .step-title {
+    padding: var(--dimensions-20);
+  }
+}

@@ -1,0 +1,33 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as CheckboxGroupStories from './CheckboxGroup.stories'
+
+<Meta of={CheckboxGroupStories} />
+
+# CheckboxGroup
+
+## Purpose and usage
+
+CheckboxGroup lets a user select one or more options that belong to the same
+question or form field. Use independent Checkboxes for unrelated options, or a
+RadioGroup when only one option may be selected.
+
+## Basic usage
+
+Give the group a label and each Checkbox a unique value.
+
+```tsx
+import { Checkbox, CheckboxGroup } from '@jbcazaux/robe-ui'
+
+export function NotificationPreferences() {
+  return (
+    <CheckboxGroup label="Notifications">
+      <Checkbox value="product">Product updates</Checkbox>
+      <Checkbox value="security">Security alerts</Checkbox>
+      <Checkbox value="marketing">Marketing emails</Checkbox>
+    </CheckboxGroup>
+  )
+}
+```
+
+<Canvas of={CheckboxGroupStories.Playground} />

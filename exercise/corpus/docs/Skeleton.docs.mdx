@@ -1,0 +1,92 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as SkeletonStories from './Skeleton.stories'
+
+<Meta of={SkeletonStories} />
+
+# Skeleton
+
+## Purpose and usage
+
+Skeleton reserves the shape of content that has not been fetched yet, so the
+layout can settle before the real data arrives. Match its width and height to
+the content that will replace it.
+
+Skeleton is a decorative placeholder, not a status indicator. It is always
+hidden from assistive technology, so pair it with an accessible loading
+announcement owned by the surrounding region. Do not use it for an empty state,
+an error, or content that will never arrive, and do not put text, icons, or
+interactive elements inside it.
+
+## Basic usage
+
+Omit `width` to fill the container at the default height, or pass `width` and
+`height` to reserve a specific block. A number is pixels; a string is a CSS
+length.
+
+```tsx
+import { Skeleton } from '@jbcazaux/robe-ui'
+
+export function AccountPlaceholder() {
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <Skeleton height={20} width={160} />
+      <Skeleton />
+      <Skeleton width="80%" />
+    </div>
+  )
+}
+```
+
+<Canvas of={SkeletonStories.Playground} />
+
+## Advanced usage
+
+### Width modes and fullWidth
+
+`width` and `fullWidth` are mutually exclusive. Without `width`, the block is
+`display: block` and fills its container; `fullWidth` defaults to `true` and is
+only valid as `true`. When `width` is provided, the block is `display:
+inline-block` at that width and `fullWidth` must be omitted. Passing `fullWidth`
+with `width`, or `fullWidth={false}` without `width`, is a TypeScript error and
+throws a `TypeError` at runtime.
+
+Skeleton forwards only `className`. It accepts no children and ignores `style`,
+`id`, `data-*`, ARIA attributes, role, tab index, and event handlers, so a
+consumer cannot expose the placeholder to assistive technology or make it
+focusable.
+
+### Announcing the loading state
+
+Skeleton tells assistive-technology users nothing on its own. Put a visible or
+assistive-technology-visible loading announcement next to the placeholders, for
+example a named Spinner, and remove the placeholders when the content arrives.
+
+```tsx
+import {
+  Card,
+  Skeleton,
+  Spinner,
+  Typography,
+} from '@jbcazaux/robe-ui'
+
+export function LoadingAccountCard() {
+  return (
+    <Card>
+      <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ alignItems: 'center', display: 'flex', gap: 8 }}>
+          <Spinner aria-label="Loading account overview" />
+          <Typography elementType="p" scale="ui" size="sm">
+            Loading account overview
+          </Typography>
+        </div>
+        <Skeleton height={20} width={160} />
+        <Skeleton />
+        <Skeleton width="80%" />
+      </div>
+    </Card>
+  )
+}
+```
+
+<Canvas of={SkeletonStories.LoadingCard} />

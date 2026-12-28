@@ -1,0 +1,41 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as CheckboxStories from './Checkbox.stories'
+
+<Meta of={CheckboxStories} />
+
+# Checkbox
+
+## Purpose and usage
+
+A Checkbox lets a user select or deselect an option. Use separate Checkboxes
+when options can be selected independently. Use a RadioGroup when the user must
+choose exactly one option from a set.
+
+## Basic usage
+
+Use a concise label that describes the option.
+
+```tsx
+import { Checkbox } from '@jbcazaux/robe-ui'
+
+export function RememberPreference() {
+  return <Checkbox>Remember me</Checkbox>
+}
+```
+
+<Canvas of={CheckboxStories.Playground} />
+
+## Advanced usage
+
+Use an indeterminate Checkbox to show a mixed state, such as when a parent
+selection represents a partially selected set. The indeterminate mark is
+presentational; it does not replace the Checkbox's selected state.
+
+```tsx
+import { Checkbox } from '@jbcazaux/robe-ui'
+
+export function PartiallySelected() {
+  return <Checkbox isIndeterminate>Select all options</Checkbox>
+}
+```

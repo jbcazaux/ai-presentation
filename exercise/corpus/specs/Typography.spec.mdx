@@ -1,0 +1,579 @@
+# Typography
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Typography`
+
+## Implementation foundation
+
+No React Aria Components primitive applies because Typography has no interaction
+pattern. Render the selected native HTML element through React, preserving its
+native semantics; do not add widget roles or interaction behavior.
+
+## Purpose
+
+Typography renders text with a consistent, token-defined type style while
+preserving the semantic meaning of the selected HTML element.
+
+Use `content` for body copy and supporting text. Use `title` for headings and
+other text that introduces a section.
+
+Typography offers two type scales through `scale`:
+
+- `ui`: a fixed type scale for the text of UI controls, such as Button, Input,
+  Tab, Chip, and Menu. Sizes do not change with the viewport.
+- `fluid`: a viewport-dependent type scale for content and titles, such as
+  headings, body copy, and editorial text. Sizes grow smoothly between a minimum
+  and a maximum as the viewport widens. This is the default.
+
+## Anatomy
+
+- Text content
+
+## Variants
+
+- `content`: Uses the content font family and content type scale.
+- `title`: Uses the title font family and title type scale.
+
+## Sizes
+
+- `sm`
+- `md`
+- `lg`
+
+Size is relative to the selected variant. For example, `title-sm` is larger
+and more prominent than `content-sm`.
+
+## Scales
+
+- `ui`: Fixed. The computed font size is the same at every viewport width. The
+  six `typography.{variant}.{size}` styles are the `ui` scale.
+- `fluid`: Viewport-dependent. The font size is resolved with a CSS `clamp()`
+  whose minimum and maximum are `rem` values and whose preferred value combines
+  a `rem` part and a `vw` part. This is the default scale.
+
+`scale` is independent of `variant`, `size`, and `elementType`. It changes only
+the font size (and any property that the token contract ties to it). It never
+changes the rendered element or document semantics.
+
+### Which combinations are fluid
+
+All six variant and size combinations are accepted on both scales, and all six
+are fluid on the `fluid` scale There is no fixed-only combination and no
+`content-sm` exception.
+
+| Variant   | Size | `ui`  | `fluid` |
+| --------- | ---- | ----- | ------- |
+| `content` | `sm` | fixed | fluid   |
+| `content` | `md` | fixed | fluid   |
+| `content` | `lg` | fixed | fluid   |
+| `title`   | `sm` | fixed | fluid   |
+| `title`   | `md` | fixed | fluid   |
+| `title`   | `lg` | fixed | fluid   |
+
+Small text gains little from fluid scaling, so the fluid range of small styles
+is kept modest. A fluid style whose `min` equals its `max` is allowed: its `min`
+MUST be less than or equal to its `max`.
+
+### Fluid sizing rules
+
+These rules apply to every fluid style, whatever its concrete values:
+
+- The resolved font size has the form `clamp(min, preferred, max)`.
+- `min` and `max` are `rem` values. The preferred value is a `rem` part plus a
+  `vw` part. A preferred value made of `vw` alone is not allowed, because it
+  ignores browser zoom and the user's font-size setting and fails WCAG 2.2 SC
+  1.4.4 (Resize Text).
+- No `px` is used for a fluid font size.
+- `max` MUST NOT exceed 2.5 times `min`. This is a hard limit, not a target.
+  It keeps text able to reach at least 200% through browser zoom or font-size
+  settings without being capped by `max`.
+- The preferred value reaches `min` at the narrow end and `max` at the wide end
+  of one shared viewport range. Outside that range the size is constant.
+- Text must grow, not clip: the fluid size, like the fixed size, must still
+  scale when the user raises the browser's default font size or zoom level.
+
+## Typography properties
+
+Each variant, size, and scale combination defines these DTCG typography
+properties:
+
+- `fontFamily`
+- `fontSize`
+- `fontWeight`
+- `letterSpacing`
+- `lineHeight`
+
+For the `fluid` scale, `fontSize` is the only property that is viewport
+dependent. `fontFamily` and `fontWeight` are identical to the `ui` style of the
+same variant and size. `lineHeight` stays unitless, so it follows the font size.
+Fluid `letterSpacing` reuses the `ui` style's primitive (see Letter spacing and
+line height).
+
+The variant, size, and scale presets are the only typography customization
+mechanism. The component does not accept the React `style` prop or individual
+style props. `fontStyle`, text decoration, alignment, wrapping, and other text
+layout properties remain contextual and are not part of the Typography component
+API.
+
+## Semantics
+
+Visual style and document semantics are independent:
+
+- `variant="title"` does not create a heading automatically.
+- `elementType` selects the rendered HTML element.
+- `scale` does not affect the rendered element, its role, or its accessible
+  name.
+- The default element is `span` because it does not introduce document
+  structure or block layout.
+- Use the heading level that matches the document outline; do not choose a
+  heading element for its visual size.
+
+## States
+
+Typography has no interactive states and no visual states. The only
+state-like input is the viewport width, which affects the font size of fluid
+styles only. There is no state precedence to define.
+
+## Behavior
+
+- Typography has no interactive behavior of its own.
+- Typography is implemented directly with React and native HTML elements. It
+  does not use React Aria Components because it defines no interaction pattern
+  or widget behavior.
+- When `size` is omitted or `undefined`, Typography uses `md`.
+- When `scale` is omitted or `undefined`, Typography uses `fluid`.
+- When `textColor` is omitted or `undefined`, Typography uses `primary`.
+- When `textColor` is `inherit`, Typography applies the computed
+  `color: inherit` so the text follows the color of its parent. It applies no
+  semantic content color of its own. See `textColor` `inherit` exception.
+- With `scale="ui"`, the computed font size does not change with viewport width.
+- With `scale="fluid"`, the computed font size changes with viewport width
+  within the bounds of the resolved fluid token, and is constant outside the
+  shared viewport range.
+- Fluid sizing is resolved by CSS only. Typography does not measure the
+  viewport or use JavaScript to size text.
+- It forwards valid DOM properties to the rendered element.
+- It does not forward or apply the React `style` prop.
+- It sets the margin of the rendered element to `dimensions.none`, so a `p` or
+  `h1`-`h6` rendered through it has no margin. Spacing around text stays
+  contextual: the consumer sets it, and Typography has no margin option.
+- It does not add keyboard interaction, focusability, or an ARIA role.
+- Typography does not use animation or other motion. The font size does not
+  transition when the viewport is resized, so `prefers-reduced-motion` has no
+  effect on it.
+
+## Accessibility
+
+- Heading levels must follow the document hierarchy.
+- Meaning must not depend on font family, size, weight, or color alone.
+- Text must remain readable when browser text size or page zoom is increased.
+  Both scales must respond to the user's browser font-size setting and to page
+  zoom (WCAG 2.2 SC 1.4.4 Resize Text). For the `fluid` scale this is why the
+  size is always `clamp()` of `rem` values with a `rem` plus `vw` preferred
+  value, never `vw` alone, and why `max` is limited relative to `min`.
+- Text must not be clipped or overlap when it grows (WCAG 2.2 SC 1.4.4 and SC
+  1.4.12). Typography sets no fixed height or width.
+- With `textColor="inherit"`, the contrast of the text against its surface is the
+  responsibility of the parent that supplies the color. The consumer must use it
+  only where that inherited color meets the contrast requirements of the
+  surface in every supported theme.
+- Use `textColor="inverse"` for text on `colors.surface.inverse`. Check the
+  contrast of every color against its intended surface in each supported theme.
+- The rendered element must retain the accessible semantics selected through
+  `elementType`.
+- Typography is exposed to assistive technology as the content of the rendered
+  element. It adds no role, name, or description of its own.
+
+## Guidance for consumers
+
+- Because `scale` defaults to `fluid`, a component that renders the text of a UI
+  control (Button, Input, Tab, Chip, Menu, and similar) MUST pass
+  `scale="ui"` explicitly. Omitting it would make control text viewport
+  dependent. Each such control needs a test that its Typography text uses the
+  `ui` scale.
+- Content, headings, and editorial text use the default `fluid` scale and need
+  not pass `scale`.
+- Non-control components that compose Typography choose their scale in their
+  own specification: Alert and Card body text use `fluid`, and Toast and
+  FieldError use `ui`.
+- A control that contains Typography text must be able to grow when the text
+  grows, for example by using a minimum height rather than a fixed height, and by
+  not clipping its text. Typography only requires that consumers not impose a
+  fixed height on Typography text.
+- Fluid text changes size as the viewport changes. Containers that hold it must
+  allow reflow and must not rely on a fixed text size to avoid wrapping or
+  overflow.
+
+## Content guidelines
+
+- Use `content` for paragraphs, descriptions, labels, and supporting copy.
+- Use `title` for page, section, card, and dialog titles.
+- Prefer semantic HTML elements over neutral `span` or `div` elements when the
+  text has structural meaning.
+- Use `ui` for text inside interface controls and the default `fluid` for
+  reading content and titles.
+
+## Public API
+
+| Prop          | Type                                                                                                                         | Default   | Description                                                                                                           |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `variant`     | `content \| title`                                                                                                           | `content` | Selects the semantic typography token family.                                                                         |
+| `size`        | `sm \| md \| lg`                                                                                                             | `md`      | Optional. Selects a size within the chosen variant.                                                                   |
+| `scale`       | `ui \| fluid`                                                                                                                | `fluid`   | Optional. Selects the fixed `ui` type scale or the viewport-dependent `fluid` type scale. UI controls must pass `ui`. |
+| `textColor`   | `ContentColor` (`brand \| error \| inverse \| neutral \| primary \| secondary \| subtle \| success \| warning`) `\| inherit` | `primary` | Selects a semantic `colors.content.*` text color, or `inherit` to follow the parent's color.                          |
+| `elementType` | `span \| p \| div \| label \| h1 \| h2 \| h3 \| h4 \| h5 \| h6`                                                              | `span`    | Selects the rendered HTML element without changing its visual style.                                                  |
+| `children`    | `ReactNode`                                                                                                                  | none      | Required text or inline content.                                                                                      |
+| `className`   | `string`                                                                                                                     | none      | Adds a consumer class name.                                                                                           |
+
+`scale` is a visual prop only. It has no controlled or uncontrolled state, no
+callbacks, and no form integration. Its default is `fluid`, so Typography
+used without `scale` renders fluid text.
+
+### `textColor` `inherit` exception
+
+`textColor`, Separator's `lineColor`, and Spinner's `arcColor` accept the
+generated `ContentColor` values plus the documented `inherit` option. Each
+declares the exception on its prop without exporting a separate color type.
+
+Rationale: some components render text inside a context that already defines the
+text color, such as the label of a `ghost` Button inside a colored Toast or
+Alert. Those components must compose Typography for visible text and must not
+override its color in their own CSS, so Typography itself must offer a way to
+follow the parent's color.
+
+Constraints on the exception:
+
+- `inherit` is the only value added to the generated `ContentColor` values.
+- `inherit` maps to the CSS keyword `color: inherit`. It is not a color value
+  and not a semantic content color.
+- `ContentColor` itself remains the unmodified generated type; the `inherit`
+  option is not added to it and no separate color type or alias is exported.
+- The default stays `primary`. `inherit` is applied only when requested.
+
+## Token contract
+
+Typography is the only component that consumes typography tokens or defines
+typography roles. No other component may consume them.
+
+The shared fluid viewport range is `20rem` to `90rem` (320px to 1440px at a 16px
+root). The fixed `ui` sizes come from the `typography.{variant}.{size}` tokens.
+
+### Fixed (`ui`) tokens
+
+Primitive values live in `tokens/primitives.json`:
+
+- `font-family.sans` and `font-family.serif`
+- `font-size.*`
+- `font-weight.*`
+- `letter-spacing.*`
+- `line-height.*`
+
+The six composed, role-based styles live in
+`tokens/semantic/typography.json`:
+
+- `typography.content.sm`, `typography.content.md`, `typography.content.lg`
+- `typography.title.sm`, `typography.title.md`, `typography.title.lg`
+
+Each semantic token is a DTCG `typography` composite and aliases primitive
+tokens for all five required properties. For CSS, each composite is generated as
+two custom properties because `letter-spacing` is not part of the CSS `font`
+shorthand:
+
+- `--typography-{variant}-{size}-font`
+- `--typography-{variant}-{size}-letter-spacing`
+
+### Type scale roles required by `scale`
+
+The six `typography.{variant}.{size}` styles are the `ui` scale, with their
+generated custom properties. The fluid styles use scale-qualified names.
+
+The roles are:
+
+| Role                                                 | Needed for                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| Fixed type style, one per variant and size (6 roles) | `ui` scale, every combination                                         |
+| Fluid type style, one per variant and size (6 roles) | `fluid` scale, every combination                                      |
+| Fluid minimum font size, per fluid style             | `min` of the `clamp()`, a `rem` dimension, for the fluid combinations |
+| Fluid maximum font size, per fluid style             | `max` of the `clamp()`, a `rem` dimension, at most 2.5 times min      |
+| Fluid preferred-size `rem` part, per fluid style     | `rem` term of the preferred value                                     |
+| Fluid preferred-size `vw` part, per fluid style      | `vw` term of the preferred value                                      |
+| Shared fluid viewport range (narrow end, wide end)   | Viewport widths between which a fluid style moves from `min` to `max` |
+
+Constraints on the resolved tokens:
+
+- Every fluid style resolves to a CSS font size of the form
+  `clamp(min, rem + vw, max)`.
+- Fluid font sizes use `rem`, not `px`. The `font-size.*` primitives are
+  converted from `px` to `rem` with no visual change at the default root font
+  size, so the `ui` scale also follows the user's font-size setting.
+- The `vw` part is never used on its own.
+- `max` is at most 2.5 times `min` (MUST), and `min` is less than or equal to
+  `max` (MUST). A style whose `min` equals its `max` is allowed.
+- Each fluid style keeps the same `fontFamily` and `fontWeight` as the `ui`
+  style of the same variant and size.
+- Composition stays inside `tokens/semantic/typography.json` and the
+  typography primitives. No typography role is placed in
+  `tokens/components.json` for other components.
+- DTCG's `dimension` type cannot express `clamp()` directly. The Style
+  Dictionary build composes the `clamp()` from the authored bounds (see Build).
+- Generated CSS custom properties for the `ui` styles keep the existing
+  `--typography-{variant}-{size}-font` and
+  `--typography-{variant}-{size}-letter-spacing` names. The fluid styles follow
+  the same pattern under their scale-qualified name.
+
+### Fluid token contract
+
+#### Token paths and roles
+
+| Role                                         | Token path                                         | Type         | Value or alias                                              | Generated CSS custom property                                    |
+| -------------------------------------------- | -------------------------------------------------- | ------------ | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| `ui` type style (6)                          | `typography.{variant}.{size}`                      | `typography` | Aliases of `font-size.*` and the other primitives           | `--typography-{variant}-{size}-font` and `-letter-spacing`       |
+| Fluid type style (6, new)                    | `typography.fluid.{variant}.{size}`                | `typography` | See [Fluid styles](#fluid-styles)                           | `--typography-fluid-{variant}-{size}-font` and `-letter-spacing` |
+| Fluid minimum font size, per fluid style (6) | `typography.fluid-size.{variant}.{size}.min`       | `dimension`  | Alias of the `font-size.*` primitive of the `ui` style      | `--typography-fluid-size-{variant}-{size}-min`                   |
+| Fluid maximum font size, per fluid style (6) | `typography.fluid-size.{variant}.{size}.max`       | `dimension`  | Alias of a `font-size.*` primitive                          | `--typography-fluid-size-{variant}-{size}-max`                   |
+| Shared viewport range, narrow end            | `fluid-viewport.narrow` (`tokens/primitives.json`) | `dimension`  | `20rem` (320px at a 16px root)                              | `--fluid-viewport-narrow`                                        |
+| Shared viewport range, wide end              | `fluid-viewport.wide` (`tokens/primitives.json`)   | `dimension`  | `90rem` (1440px at a 16px root)                             | `--fluid-viewport-wide`                                          |
+| Fluid preferred-size `rem` and `vw` parts    | none (derived, not authored)                       | n/a          | Computed by the Style Dictionary build, see [Build](#build) | Inside the `-font` property of each fluid style                  |
+| Font-size primitives                         | `font-size.14`, `16`, `18`, `20`, `24`, `32`, `40` | `dimension`  | `rem`: 0.875, 1, 1.125, 1.25, 1.5, 2, 2.5                   | `--font-size-{n}`                                                |
+
+- The `font-size.*` names are numbers that read as the pixel size at the
+  default 16px root, but the values are `rem`. At a 16px root every `ui` size
+  renders as 14, 16, 18, 20, 24, or 32px.
+- The preferred `rem` and `vw` parts are not authored as tokens. They are
+  functions of the authored `min`, `max`, and viewport range, so authoring them
+  too would let them disagree with the bounds. The build derives them.
+- DTCG stays strict: every authored value is a `dimension` with unit `rem`, an
+  alias, or a standard `typography` composite with its five required fields. No
+  `clamp()` string and no `$extensions` are authored.
+
+#### Fluid styles
+
+Each fluid style is a `typography` composite with the same `fontFamily`,
+`fontWeight`, `letterSpacing`, and `lineHeight` aliases as the `ui` style of the
+same variant and size. Its authored `fontSize` aliases its own `.min` token, so
+the DTCG value of a fluid style is its narrow-viewport size. The build replaces
+that size with the `clamp()` described in [Build](#build).
+
+Fluid `min` and `max`: `min` equals the `ui` size, so narrow viewports render
+exactly as `scale="ui"` does. `max` is the next
+step up of the existing `font-size` scale (14, 16, 18, 20, 24, 32), and
+`title` / `lg` uses the new `font-size.40` step. Every style stays well under
+the 2.5 ratio limit, which keeps the range of small styles modest as required.
+
+| Style            | `min` alias      | `min` | `max` alias      | `max` | max / min |
+| ---------------- | ---------------- | ----- | ---------------- | ----- | --------- |
+| `content` / `sm` | `{font-size.14}` | 0.875 | `{font-size.16}` | 1     | 1.14      |
+| `content` / `md` | `{font-size.16}` | 1     | `{font-size.18}` | 1.125 | 1.13      |
+| `content` / `lg` | `{font-size.18}` | 1.125 | `{font-size.20}` | 1.25  | 1.11      |
+| `title` / `sm`   | `{font-size.20}` | 1.25  | `{font-size.24}` | 1.5   | 1.20      |
+| `title` / `md`   | `{font-size.24}` | 1.5   | `{font-size.32}` | 2     | 1.33      |
+| `title` / `lg`   | `{font-size.32}` | 2     | `{font-size.40}` | 2.5   | 1.25      |
+
+(`min` and `max` are in `rem`.)
+
+Resolved styles. All sizes are `rem`; family, weight, letter spacing, and line
+height are aliases that are identical on both scales.
+
+| Style            | Scale   | Font size resolution                             | Font family          | Font weight              | Letter spacing             | Line height            |
+| ---------------- | ------- | ------------------------------------------------ | -------------------- | ------------------------ | -------------------------- | ---------------------- |
+| `content` / `sm` | `ui`    | fixed `{font-size.14}` (0.875rem)                | `{font-family.sans}` | `{font-weight.regular}`  | `{letter-spacing.normal}`  | `{line-height.normal}` |
+| `content` / `md` | `ui`    | fixed `{font-size.16}` (1rem)                    | `{font-family.sans}` | `{font-weight.regular}`  | `{letter-spacing.normal}`  | `{line-height.normal}` |
+| `content` / `lg` | `ui`    | fixed `{font-size.18}` (1.125rem)                | `{font-family.sans}` | `{font-weight.regular}`  | `{letter-spacing.normal}`  | `{line-height.normal}` |
+| `title` / `sm`   | `ui`    | fixed `{font-size.20}` (1.25rem)                 | `{font-family.sans}` | `{font-weight.semibold}` | `{letter-spacing.tight}`   | `{line-height.snug}`   |
+| `title` / `md`   | `ui`    | fixed `{font-size.24}` (1.5rem)                  | `{font-family.sans}` | `{font-weight.semibold}` | `{letter-spacing.tight}`   | `{line-height.snug}`   |
+| `title` / `lg`   | `ui`    | fixed `{font-size.32}` (2rem)                    | `{font-family.sans}` | `{font-weight.semibold}` | `{letter-spacing.tighter}` | `{line-height.tight}`  |
+| `content` / `sm` | `fluid` | `clamp(0.875rem, 0.8393rem + 0.1786vw, 1rem)`    | `{font-family.sans}` | `{font-weight.regular}`  | `{letter-spacing.normal}`  | `{line-height.normal}` |
+| `content` / `md` | `fluid` | `clamp(1rem, 0.9643rem + 0.1786vw, 1.125rem)`    | `{font-family.sans}` | `{font-weight.regular}`  | `{letter-spacing.normal}`  | `{line-height.normal}` |
+| `content` / `lg` | `fluid` | `clamp(1.125rem, 1.0893rem + 0.1786vw, 1.25rem)` | `{font-family.sans}` | `{font-weight.regular}`  | `{letter-spacing.normal}`  | `{line-height.normal}` |
+| `title` / `sm`   | `fluid` | `clamp(1.25rem, 1.1786rem + 0.3571vw, 1.5rem)`   | `{font-family.sans}` | `{font-weight.semibold}` | `{letter-spacing.tight}`   | `{line-height.snug}`   |
+| `title` / `md`   | `fluid` | `clamp(1.5rem, 1.3571rem + 0.7143vw, 2rem)`      | `{font-family.sans}` | `{font-weight.semibold}` | `{letter-spacing.tight}`   | `{line-height.snug}`   |
+| `title` / `lg`   | `fluid` | `clamp(2rem, 1.8571rem + 0.7143vw, 2.5rem)`      | `{font-family.sans}` | `{font-weight.semibold}` | `{letter-spacing.tighter}` | `{line-height.tight}`  |
+
+The fluid `clamp()` values above are rendered for the bounds and the 320px to
+1440px range above. In the generated CSS the two bounds are written as
+`var(--typography-fluid-size-{variant}-{size}-min)` and `-max` and resolve to
+these `rem` values.
+
+#### Letter spacing and line height
+
+- `lineHeight` stays unitless, so it follows the fluid font size.
+- Fluid `letterSpacing` reuses the same `letter-spacing.*` primitive as the `ui`
+  style of the same variant and size. Rationale: the existing primitives are
+  shared between sizes (`tight` serves `title` / `sm` and `title` / `md`), so
+  converting them to `em` would change the rendered `ui` letter spacing. Under
+  these ranges the tracking differs from an `em`-scaled value by at most 0.1px
+  (reached at the `max` of `title` / `lg`; 0.07px for `title` / `md`, 0.04px for
+  `title` / `sm`), so the visible effect is negligible.
+
+#### Build
+
+`style-dictionary.config.mjs` (the `css/variables-with-typography` format) emits
+every `typography.fluid.*` composite with the font size
+`clamp(var(--min), intercept rem + slope vw, var(--max))`:
+
+- `slope = (max - min) / (wide - narrow)` and
+  `intercept = min - slope * narrow`, with `min`, `max`, `narrow`, and `wide` in
+  `rem`. The `vw` coefficient is `slope * 100`. The preferred value therefore
+  equals `min` at the narrow end and `max` at the wide end of the shared range,
+  and `clamp()` keeps it constant outside the range. It has a `rem` part and a
+  `vw` part, never `vw` alone.
+- The build fails when a bound is not a `rem` dimension, when `min` is not
+  positive or exceeds `max`, when `max` exceeds 2.5 times `min`, when the
+  viewport range is not `0 < narrow < wide`, when a required `min`, `max`, or
+  range token is missing, or when a fluid style's `fontSize` does not alias its
+  own `.min` token. A style whose `min` equals its `max` is accepted and
+  produces a `0vw` coefficient.
+- The viewport range is written in `rem`, and the `vw` unit follows the actual
+  viewport width. The computation assumes the default 16px root, so with a
+  larger root font size the size still stays between `min` and `max` and still
+  responds to the font-size setting, but the viewport widths at which it reaches
+  the bounds move.
+
+### Text color
+
+`textColor` maps to `colors.content.<role>`, generated as
+`--colors-content-<role>`. `colors.content.neutral` aliases
+`colors.neutral.700` (`#3c3f4b`) in light and `colors.neutral.200`
+(`#e4e6ec`) in dark. This gives non-status text 10.48:1 and 14.48:1 against
+the default surface, and 9.88:1 and 15.46:1 against the canvas, in light and
+dark respectively. Use `colors.content.inverse` on `colors.surface.inverse`.
+The subtle foreground reaches 5.09:1 on the light default surface and 4.79:1
+on the light canvas, so normal-size subtle text passes on both.
+
+`textColor="inherit"` needs no color token: it applies `color: inherit` and
+reads no `colors.content.*` token.
+
+Style Dictionary generates the package-exported `ContentColor` in
+`build/types/token-types.d.ts` from the nine public semantic content role names
+listed in the Public API. Both themes must expose the same names. The shared
+informational feedback role used by Alert and Toast sits outside this public
+palette.
+
+### Margin
+
+Typography consumes one shared semantic dimension role:
+
+- `dimensions.none`
+
+Typography applies it as the margin of the rendered element, whatever its
+`elementType`, `variant`, `size`, or `scale`. It reads the existing
+`dimensions.none` role and adds no component token for it.
+
+`scale` introduces no color, spacing, border, radius, or focus role. The margin
+above is not tied to `scale`.
+
+## Required examples
+
+- All content sizes
+- All title sizes
+- A semantic paragraph
+- Heading levels with the same visual style
+- Inline text
+- Long and wrapping content
+- Each `ContentColor` on its intended surface, including `inverse` on the
+  inverse surface
+- `textColor="inherit"` inside parents with different colors, showing the text
+  following each parent's color
+- Every variant and size on the `ui` scale and on the `fluid` scale, side by
+  side
+- A `fluid` heading and paragraph shown at narrow, mid, and wide viewport widths
+- Typography without `scale`, showing it renders as `fluid`
+- Typography inside a UI control using `scale="ui"`, showing that the text size
+  does not change with the viewport, and that the control grows when the text
+  grows
+
+## Required tests
+
+- Accessibility checks for every story.
+- The selected `elementType` renders with the expected semantic role.
+- Visual variant, size, and scale do not alter heading level.
+- Typography does not enter the tab order and adds no keyboard behavior.
+- Consumer DOM properties are forwarded.
+- The React `style` prop and individual style props are not part of the public
+  API.
+- Typography sets the margin of the rendered element to `dimensions.none`: the
+  computed margin is 0 on every side for rendered `p`, `h1`, and `div` elements.
+- Every `ContentColor` value selects the corresponding semantic content-color
+  token. Verify text contrast on the intended surfaces in both themes.
+- The exported `ContentColor` contains exactly the nine documented literals.
+  Type-check them with `textColor`, and reject `info`, `information`, and
+  unrestricted strings. `textColor` also accepts `inherit` through its
+  documented prop-specific exception.
+- Omitting `size` produces the same result as `size="md"`.
+- Omitting `scale` produces the same result as `scale="fluid"`.
+- Omitting `textColor` produces the same result as `textColor="primary"`.
+- `textColor="inherit"` applies `color: inherit`: the computed text color equals
+  the parent's color and follows a change of the parent's color, in light and
+  dark themes.
+- `textColor="inherit"` does not apply any `colors.content.*` token.
+- `scale="ui"` selects the fixed type style for every variant and size, and the
+  computed font size is the same at different viewport widths.
+- `scale="fluid"` selects the fluid type style for every variant and size, and
+  the computed font size differs between a narrow and a wide viewport for every
+  combination whose `min` is less than its `max`, is the same at both for a
+  combination whose `min` equals its `max`, stays within the resolved `min` and
+  `max`, and is constant outside the shared viewport range.
+- Every fluid font size in the generated CSS is a `clamp()` of `rem` values with
+  a `rem` plus `vw` preferred value, contains no `px`, has no `vw`-only
+  preferred value, has a `min` less than or equal to `max`, and has a `max` of
+  at most 2.5 times `min`.
+- Each `ui` style keeps the computed size, family, weight, letter spacing, and
+  line height of the `typography.{variant}.{size}` token.
+- Raising the root font size increases the computed text size for both scales.
+- `scale` does not change the rendered element, role, or accessible name.
+- Each UI control that composes Typography has its own test that its text uses
+  `scale="ui"` (a requirement of that control's test suite, not of
+  Typography's).
+
+### Visual tests
+
+`Typography.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+| Screenshot                            | Props                                                                                                                                                                                                                                                     |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `typography-{scale}-{variant}-{size}` | Every combination of `scale` (`ui`, `fluid`), `variant` (`content`, `title`), and `size` (`sm`, `md`, `lg`), rendering "Sphinx of black quartz" with the default `textColor`. The `fluid` scale resolves against the 1024px viewport of the visual tests. |
+| `typography-text-colors`              | Every `textColor` value (the `ContentColor` set), each rendering its own name, plus `inherit` inside a parent that sets the `error` content color. `inverse` is shown on the inverse surface and the others on the canvas surface.                        |
+
+## Acceptance criteria
+
+- All six variant and size combinations use semantic typography tokens on each
+  scale.
+- No raw typography values appear in component CSS.
+- Typography styling cannot be overridden through component style props.
+- The rendered element has a margin of `dimensions.none`, and spacing around
+  text stays contextual.
+- Content and title use different font-family primitives.
+- `textColor` only accepts values generated from semantic content-color token
+  names, plus the documented `inherit` exception.
+- `textColor="inherit"` makes the text follow the parent's color without any
+  color token or consumer color override.
+- `size`, `scale`, and `textColor` are optional and use their documented
+  defaults when omitted.
+- `scale` accepts exactly `ui` and `fluid`.
+- `scale` defaults to `fluid`. Typography used without `scale` renders fluid
+  text, and every UI control that composes Typography passes `scale="ui"`.
+- `scale="ui"` text has the same size at every viewport width.
+- `scale="fluid"` text uses `clamp(min, rem + vw, max)` with `rem` bounds, never
+  `vw` alone, and remains resizable through browser zoom and font-size settings
+  (WCAG 2.2 SC 1.4.4).
+- Fluid sizes use `rem`, not `px`, and the largest fluid size is at most 2.5
+  times the smallest for the same style.
+- All six variant and size combinations are fluid on the `fluid` scale.
+- Typography remains the only component that consumes typography tokens.
+- Visual styling does not determine document semantics.
+- All required examples, keyboard assertions, and accessibility checks exist
+  before the component is considered complete.
+
+## Workflow status
+
+The user approved the shared `ContentColor` specification revision on
+2026-12-03 and the resolved color mappings on 2026-12-04.
+Penpot token synchronization passed on 2026-12-04 in `02 - Components`,
+with exact catalog parity and no unresolved tokens in either theme.
+The 108 revised Typography variants and inherited-color examples were
+approved in Penpot on 2026-12-04. React implementation is authorized.

@@ -1,0 +1,43 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as AlertStories from './Alert.stories'
+
+<Meta of={AlertStories} />
+
+# Alert
+
+## Purpose and usage
+
+Alert presents an important error, warning, informational, or success message.
+It is a static presentation component with no built-in announcement behavior.
+The host decides how dynamically added or updated messages are announced.
+
+## Basic usage
+
+```tsx
+function Example() {
+  return <Alert level="error" content="We couldn't load your todos." />
+}
+```
+
+<Canvas of={AlertStories.Error} />
+
+## Advanced usage
+
+Supply a title when a message benefits from a short heading. Use `className` on
+the outer wrapper to control its size; the Card surface fills that wrapper.
+
+```tsx
+function Example() {
+  return (
+    <Alert
+      level="warning"
+      title="Session expiring"
+      content="Save your work before continuing."
+      className="account-alert"
+    />
+  )
+}
+```
+
+<Canvas of={AlertStories.WithTitle} />

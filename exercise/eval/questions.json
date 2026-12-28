@@ -1,0 +1,22 @@
+[
+  { "question": "How do I show that a button is busy while the form is being saved?", "component": "Button", "contains": "pendingLabel" },
+  { "question": "Comment faire un bouton avec juste une icône ?", "component": "Button", "contains": "leading icon slot" },
+  { "question": "How do I show that only some of the options are ticked?", "component": "Checkbox", "contains": "indeterminate" },
+  { "question": "The user must pick exactly one option, all choices visible", "component": "RadioGroup", "contains": "one option" },
+  { "question": "How do I use CheckboxGroup?", "component": "CheckboxGroup", "contains": "CheckboxGroup" },
+  { "question": "What does pendingLabel do?", "component": "Button", "contains": "pendingLabel" },
+  { "question": "maxItems expandLabel", "component": "Breadcrumbs", "contains": "expandLabel" },
+  { "question": "How do I hide the middle of a long navigation path?", "component": "Breadcrumbs", "contains": "maxItems" },
+  { "question": "Comment empêcher une notification de disparaître toute seule ?", "component": "Toast", "contains": "timeout" },
+  { "question": "closeAllToasts", "component": "Toast", "contains": "closeAllToasts" },
+  { "question": "Which component reserves space while the data is loading?", "component": "Skeleton", "contains": "placeholder" },
+  { "question": "What does arcColor inherit do on a Spinner?", "component": "Spinner", "contains": "arcColor" },
+  { "question": "Can I use Link with my client-side router?", "component": "Link", "contains": "renderLink" },
+  { "question": "A setting that applies immediately, without a save button", "component": "Switch", "contains": "immediately" },
+  { "question": "How do I change the inner spacing of a Card?", "component": "Card", "contains": "padding" },
+  { "question": "Comment permettre à l'utilisateur de supprimer un tag ?", "component": "TagGroup", "contains": "onRemove" },
+  { "question": "What is the difference between fluid and ui in Typography?", "component": "Typography", "contains": "fluid" },
+  { "question": "Open a dialog from an action in a menu", "component": "Modal", "contains": "Menu" },
+  { "question": "accessibleLabel", "component": "Chip", "contains": "accessibleLabel" },
+  { "question": "How does a Disclosure animate when it opens?", "component": "Disclosure", "contains": "motion" }
+]

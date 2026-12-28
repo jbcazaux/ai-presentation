@@ -1,0 +1,645 @@
+# Carousel
+
+> Specification approved by the user on 2026-11-18.
+
+## Component classification
+
+- Participates in HTML forms: **no**
+- Storybook title: `Components/Carousel`
+
+## Purpose and anatomy
+
+Carousel presents an ordered set of slides in a horizontal, draggable viewport.
+One slide is selected at a time. Previous and next controls move by one slide;
+one circular dot per slide jumps directly to that slide. The selected slide is
+the visual focus. Consumers supply content in ordered, corresponding rows;
+Carousel aligns those row positions across slides without authoring their content.
+
+Anatomy, in DOM order: a named carousel region; an Embla viewport containing
+one track and an ordered sequence of slide elements; and a controls row below
+the viewport with a previous chevron button at the inline start, CSS-drawn
+circular dot buttons centered, and a next chevron button at the inline end.
+Both sets of navigation buttons are outside the Embla viewport so pointer
+activation does not start a drag. The viewport remains present when there are
+no slides.
+
+## Implementation foundation
+
+Use the **v9 React wrapper** `useEmblaCarousel` from `embla-carousel-react` for
+scrolling, snapping, dragging, selection, resize, and slide-focus behavior.
+Use a named native `section` for the Carousel region and a native `div` for each
+slide group, with the limited ARIA attributes specified below. The v9
+Accessibility plugin is not used because its exact RC behavior conflicts with
+the visible side slides; see [Foundation verification status](#foundation-verification-status).
+Compose the design-system `Button` (`variant="ghost"`, icon-only) for each
+previous and next control; it composes React Aria Components `Button` for native
+button semantics, focus, and keyboard press handling. React Aria Components
+`Button` supplies the interaction for each CSS-dot button too; its decorative
+`leadingIcon` is a CSS-drawn circle. All controls are icon-only ghost Buttons.
+No React Aria carousel primitive applies. Do not implement Embla's drag and snap
+behavior by hand. Slide content
+retains its own native or React Aria semantics. The W3C
+[grouped carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/)
+is the accessibility reference.
+
+`embla-carousel-react` must be declared as a compatible v9 peer dependency so
+consumers install it, as they do `react-aria-components`. The package's
+development dependency must provide the same version for local stories and
+tests. The published React wrapper depends on the matching Embla core and
+reactive utilities, so neither is a separate proposed peer. Confirm the exact
+peer range during implementation.
+
+The intended Embla configuration is horizontal (`axis: 'x'`), one snap per
+slide (`slidesToScroll: 1`), center alignment (`align: 'center'`), and
+`containScroll: false`. The last setting is necessary because v9's default
+`containScroll: 'trimSnaps'` can override alignment at the ends and remove
+the requested leading space when looping is off. Dragging is enabled. `loop` is
+configurable. Pass `isDisabled={true}` to each previous or next ghost `Button`
+whenever Embla reports no corresponding move. This includes zero or one slide,
+non-looping boundaries, and an effective loop fallback. Button's `isDisabled`
+uses native disabled semantics: the arrow has the native `disabled` attribute,
+is skipped by Tab, and cannot activate. This is distinct from Button's pending
+state, which remains focusable and uses `aria-disabled`.
+Do not expose an unrestricted Embla options prop that could defeat this layout
+contract.
+
+These foundation claims come from the official [v9 React guide](https://www.embla-carousel.com/docs/get-started/react),
+[v9 options](https://www.embla-carousel.com/docs/api/options),
+[dot guide](https://www.embla-carousel.com/docs/guides/dot-buttons), and the
+installed `9.0.0-rc04` packages described below. Browser geometry still needs
+verification with the eventual CSS and approved composition.
+
+### Foundation verification status
+
+The exact `embla-carousel-react`, `embla-carousel`, and
+`embla-carousel-accessibility` packages at `9.0.0-rc04` were installed under
+`%TEMP%/carousel-embla-v9-probe`, outside the repository. Their published source
+and declarations confirm the React hook returns a root-element ref and client
+API; the core API has `goToPrev`, `goToNext`, `goTo`, `selectedSnap`, and
+`snapList`; and the options include `align`, `containScroll`, `focus`, and
+`duration`. The core default `containScroll` is `trimSnaps`, so this component
+must set it to `false` for centered end snaps. The hook reinitializes when
+options change and destroys the instance on unmount.
+
+The exact RC Accessibility plugin was inspected: its
+`updateSlides` hides every slide outside the selected snap with `aria-hidden`
+and sets focusable descendants to `tabindex="-1"`, even when those adjacent
+slides are visibly present in this component's 70/15/15 layout. It also sets
+`aria-current` on the selected dot. The package offers no option that changes
+the slide-hiding behavior. The user chose Embla scrolling with native accessible
+slide/button semantics **without** this plugin, preserving access to visibly
+partial neighboring slides. Do not import or install the plugin in the library.
+No repository package or lockfile changed. The final browser geometry and
+React Aria Button DOM attributes remain to be checked against the approved
+composition during implementation. The installed design-system `Button`
+accepts `variant="ghost"`, `leadingIcon`, `aria-label`, `isDisabled`, and
+`onPress`, and composes React Aria Components `Button`. A named native
+`section` exposes a region; `tabIndex={-1}` makes it a programmatic focus
+destination without adding a normal Tab stop. A minimal Chromium probe located
+the named section by `region` and name, focused it, and confirmed a disabled
+native button by role and name. Verify the composed Buttons' rendered semantics
+and region focus again during implementation.
+
+## Visual and selection behavior
+
+- The selected slide occupies exactly 70% of the **carousel viewport** width
+  and is centered. A positive token-defined gap separates adjacent slide
+  boxes. This leaves a 15% side allocation on each side, including its gap.
+  At an interior selection, the immediately adjacent slides show less than
+  15% of the viewport width on each side because the gaps consume part of
+  that allocation. The visible portions reach the viewport's left and right
+  borders. No fourth slide is visible at rest. The maximum visible count is
+  three, regardless of how many slides are supplied.
+- With non-looping movement, when slide 1 is selected in left-to-right layout,
+  its left edge is inset from the viewport's left edge, leaving visible empty
+  area; the last slide mirrors this layout. When `loop={true}` is effectively
+  active, the wrapped last or first slide fills that side area at the opposite
+  end. If Embla falls back to non-looping movement, the blank edge returns.
+  Right-to-left layout mirrors the arrangement along the inline axis.
+- Each `Carousel.Slide` supplies ordered `Carousel.Row` children. Row position
+  `i` is the same logical content row in every slide, such as a heading, image,
+  or actions row; Carousel prescribes no row names or content types. The shared
+  row count is the greatest number of rows in any current slide. Carousel
+  provides a row box for each shared position in every slide. A shorter slide
+  has empty positions through that count; `<Carousel.Row />` explicitly reserves
+  an empty position. An empty row retains its position and shared height.
+  Consumers keep corresponding content in the same positions; moving a heading
+  to a different index does not make those headings align.
+- After layout settles, for every shared row position, all slide row boxes have
+  the same top edge, bottom edge, and height, including rows in slides outside
+  the viewport. Each shared row is tall enough for the tallest normal-flow
+  content at that position across **all** slides. A tall or wrapping row grows
+  that row in every slide; it does not shift only the later rows of one slide.
+  An empty row keeps the shared row's height. The distance between consecutive
+  row boxes is the same in every slide. When slides exist, all slide boxes
+  consequently share top and bottom edges and height, even if every slide has
+  zero rows.
+  Selection alone does not change row sizes. Adding, removing, reordering, or
+  editing slides or rows, loading size-changing content, or changing available
+  width recalculates shared row heights and slide height after layout settles.
+  Long wrappable content does not clip vertically. Consumers remain responsible
+  for content with fixed dimensions, absolute positioning, or other layout
+  that cannot fit the slide width. Alignment applies to the supplied row
+  boundaries, not arbitrary descendants within a row.
+  The viewport clips horizontal overflow to reveal only the intended portions.
+  Focus indicators and interactive content in clipped side slides must remain
+  usable when brought into view.
+- Slide selection follows an Embla snap. Previous and next use v9 `goToPrev`
+  and `goToNext`; dots use `goTo(index)`. Selection and available navigation
+  update after dragging, direct navigation, slide changes, and reinitialization.
+  Set `isDisabled={true}` on the previous or next Button when no distinct slide
+  can be reached in that direction. When `loop` is enabled and Embla can loop
+  without a visible glitch, navigation wraps and the wrapped neighbor fills the
+  outer side allocation at the first and last snaps. The v9 docs say Embla falls
+  back to non-looping when slide content is insufficient; `isDisabled` and
+  blank edge treatment follow the effective movement available, including that
+  fallback.
+  The selected dot has a visually distinct state and `aria-current="true"`;
+  other dots omit `aria-current`.
+- The selected index is zero-based in the public API and follows slide order.
+  An uncontrolled Carousel starts at `defaultSelectedIndex` or slide 1. In a
+  controlled Carousel, `selectedIndex` sets selection on mount and when it
+  changes; `onSelectedIndexChange` reports user-initiated selection. Changing
+  the prop moves Embla to that snap; a callback does not by itself change the
+  controlled value. The controlled and uncontrolled prop shapes are mutually
+  exclusive. If the slide list changes without a new `selectedIndex` value,
+  reconcile by stable slide ID as described below.
+  With no slides there is no selected index. For a nonempty list, an initial
+  index outside its bounds resolves to the nearest valid index.
+- The proposal has no visual variants or size prop. Component dimensions,
+  control presentation, and spacing are resolved at the token and Penpot gates.
+
+### Boundary cases
+
+- No `Carousel.Slide` children is accepted. The empty viewport remains inside the
+  named carousel region, with both visible arrow Buttons using `isDisabled`;
+  there are no dots or selected slide.
+- One slide has one selected dot and no meaningful previous/next movement.
+  Previous and next remain visible with `isDisabled`. Its rows retain their
+  natural content heights within the shared row structure.
+- With non-looping movement, two slides retain the centered 70% selected slide.
+  One 15% side allocation is empty. The other 15% allocation includes the
+  positive gap and the visible part of the neighboring slide, whose visible
+  pixels are therefore less than 15% of the viewport. If Embla can loop with
+  two slides, the wrapped neighbor fills the otherwise empty side allocation.
+- More than three slides are supported; only the selected slide and its
+  immediate neighbors are visible at rest. A later slide remains reachable by
+  dragging, repeated next presses, or its dot. The three-slide limit applies
+  to visibility, not to the total number of slides.
+- Slides may have different row counts, including zero. Missing and explicitly
+  empty positions reserve the height of the corresponding populated row
+  elsewhere. If every slide has zero rows, the slides still retain the
+  selected-width and navigation contract, with no content rows. With no slides,
+  there are no shared rows to measure.
+- Reordering or removing `Carousel.Slide` children preserves selection by their
+  `id` where that
+  slide still exists. If it does not, select the slide at the nearest valid
+  index to the previous index (clamp to the new last index if needed). If no
+  slides remain, clear selection. Report a changed index through
+  `onSelectedIndexChange` so a controlled parent can synchronize with the new
+  order. This data-reconciliation callback does not trigger a live
+  announcement. If the controlled prop itself changes, its new index takes
+  precedence over identity preservation.
+- The centered geometry mirrors in a right-to-left document. With non-looping
+  movement, the first slide has empty space at the inline start. Pass v9
+  `direction: 'rtl'` together with the DOM `dir` value and verify the result in
+  Chromium.
+
+## Accessibility and keyboard behavior
+
+- Supply a nonempty accessible name for each Carousel instance. The outer
+  `section` is a named `region` using `labels.carousel`. It has `tabIndex={-1}`
+  for programmatic focus after removal of focused content and otherwise stays
+  outside the normal Tab order. Each slide `div` has
+  `role="group"` and a distinct accessible name from `labels.slide`. Each dot
+  button receives its name from `labels.goToSlide`; the dots wrapper is a plain
+  `div` because the approved label API has no separate group name. Previous
+  and next button names come from `labels.previous` and `labels.next`.
+  `aria-roledescription` is omitted because the approved labels shape has no
+  localized role-description strings. No English strings are hard-coded by
+  Carousel. A visually hidden `aria-live="polite"` region announces the
+  newly selected `labels.slide(index, total)` after user navigation by an
+  arrow, dot, or drag. It stays silent on mount, controlled prop changes, and
+  slide-list reconciliation. Do not announce if the selected slide did not
+  change.
+- Each previous, next, and dot control is a real button. Enabled controls and
+  focusable slide content participate in the normal Tab order in DOM order;
+  arrows with no available movement use `isDisabled` and are skipped by Tab.
+  Enter and Space activate the focused enabled button. No carousel-specific
+  arrow-key, Home/End, or roving-tabindex behavior is invented. Pointer drag
+  and touch drag use Embla. Tab-driven focus into an interactive descendant of
+  a slide uses Embla's slide-focus behavior to bring that slide into view.
+  Previous and next Buttons use `isDisabled` whenever Embla reports no movement
+  in that direction. They have native disabled semantics and cannot activate.
+- Keep focus on the activated button after navigation. When a selected slide
+  changes by dragging or a prop update, do not move focus automatically.
+  If a removed slide contains focus, transfer focus to the named carousel
+  region as the slide is removed. The native region uses the shared focus ring
+  on `:focus-visible`, not on `:focus` alone. When focus was outside the removed
+  content, preserve it.
+- Keep all slides in the accessibility tree, including partial and fully
+  offscreen slides, and retain their descendant tab order. Do not set
+  `aria-hidden`, `inert`, or `tabindex="-1"` on slide content. The exact v9 RC
+  core's default slide-focus handler scrolls a slide into view when Tab-driven
+  focus enters it. Direct navigation does not move focus.
+- Every control has a visible keyboard focus ring using the shared focus
+  tokens. The circle's hit target may exceed the painted dot. The selected
+  state, controls, and focus ring meet the shared contrast and forced-colors
+  requirements in both themes. The dot is drawn in CSS, not with an icon.
+- Scrolling and drag settling are motion. Set Embla's v9 reduced-motion
+  breakpoint to `'(prefers-reduced-motion: reduce)': { duration: 0 }`; this must
+  make API-driven previous/next and direct-dot navigation settle immediately.
+  Embla 9.0.0-rc04 uses its native short settle after drag release (about
+  15–25ms), which is permitted under reduced motion. Do not claim drag release
+  is immediate or add any CSS transition under that preference. The plugin
+  docs recommend this breakpoint. Verify immediate arrow and dot navigation,
+  and verify that dragging still selects the intended slide under reduced
+  motion while allowing the native short release settle.
+
+## Content guidance
+
+Consumers provide complete semantic slide content in corresponding row
+positions, including appropriate headings, image alternative text, links, and
+actions. Row wrappers add no semantic role and do not change the normal
+slide-by-slide, row-by-row reading order. Empty rows have no accessible content.
+Carousel adds no visible text to slides. Slide text supplied by consumers uses
+`Typography` at its content-appropriate scale (`fluid` for editorial text);
+Carousel's controls contain icons or CSS dots and define no typography roles.
+A consumer must not rely on the clipped part of a side slide as the only place
+to discover an essential action.
+
+The arrow Buttons need matching `ChevronLeftIcon` and `ChevronRightIcon`.
+The repository currently has `ChevronRightIcon` but no `ChevronLeftIcon`; the
+icon workflow must add the missing icon before Penpot composition. Both use
+the approved icon-only ghost Button presentation. Dot Buttons use a CSS
+circle as their decorative leading icon and no icon asset.
+
+## Public API
+
+Export `Carousel` with the compound parts `Carousel.Slide` and `Carousel.Row`.
+The root accepts ordered slides, and each slide accepts ordered rows. A row's
+`children` is consumer-owned content. No separate slide-data prop or named row
+slots are part of this API. `CarouselLabels` is a required object containing
+`carousel`, `previous`, and `next` nonempty strings plus
+`slide(index, total)` and `goToSlide(index, total)` functions returning
+nonempty strings. Indices passed to label functions are one-based for
+user-facing wording.
+
+### `Carousel` props
+
+| Prop                    | Type                      | Default | Description                                                                                                                        |
+| ----------------------- | ------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `children`              | `ReactNode`               | none    | Zero or more ordered `Carousel.Slide` elements, subject to the child structure below. Omission renders the empty viewport.         |
+| `labels`                | `CarouselLabels`          | none    | Required accessible names for the carousel, arrow buttons, slides, and dot buttons.                                                |
+| `defaultSelectedIndex`  | `number`                  | `0`     | Initial zero-based selection in uncontrolled use; cannot accompany `selectedIndex`.                                                |
+| `selectedIndex`         | `number`                  | none    | Controlled zero-based selection; cannot accompany `defaultSelectedIndex`.                                                          |
+| `onSelectedIndexChange` | `(index: number) => void` | none    | Reports a changed selected snap after user navigation or nonempty slide-list reconciliation; required when `selectedIndex` is set. |
+| `loop`                  | `boolean`                 | `false` | Requests wrapping between the first and last slide; Embla may fall back when content is insufficient.                              |
+| `className`             | `string`                  | none    | Adds a consumer class to the outer region for layout integration.                                                                  |
+
+### `Carousel.Slide` props
+
+| Prop       | Type        | Default | Description                                                                                                   |
+| ---------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `id`       | `string`    | none    | Required nonempty, unique, stable identifier used to preserve selection through child reorder or removal.     |
+| `children` | `ReactNode` | none    | Zero or more ordered `Carousel.Row` elements, subject to the child structure below. Omission means zero rows. |
+
+### `Carousel.Row` props
+
+| Prop       | Type        | Default | Description                                                                                                           |
+| ---------- | ----------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `children` | `ReactNode` | none    | Arbitrary semantic content for this row position. Omission or a non-rendering value reserves an explicitly empty row. |
+
+The root props type expresses mutually exclusive controlled and uncontrolled
+selection. Only these listed props are accepted; do not inherit Embla options
+or all HTML attributes. `className` reaches the region. `Carousel.Slide` and
+`Carousel.Row` are declarative compound parts; Carousel materializes their
+native slide and row boxes in the supplied order. They do not accept styling,
+ARIA, event-handler, or DOM-forwarding props. Reject unlisted props at runtime
+where TypeScript's JSX checking permits them, including hyphenated attributes;
+none reach a DOM element.
+
+At either structural level, direct part elements, nested arrays, and React
+fragments are accepted and flattened in reading order. `null`, `undefined`,
+and booleans are ignored at those levels and do not occupy a slide or row
+position. A non-rendering value **inside** `Carousel.Row` leaves that explicit
+row position empty. A root child other than `Carousel.Slide`, or a slide child
+other than `Carousel.Row`, is invalid: reject it with a clear error rather
+than silently dropping it or treating it as a row. This includes text, DOM
+elements, and consumer components that return a part indirectly. Duplicate or
+empty slide IDs are invalid. React's `key` is a separate reconciliation hint,
+not the slide ID: when mapping slides, use `key={item.id}` and `id={item.id}`.
+JSX normally erases the specific child element type, so TypeScript cannot
+guarantee this nested structure; runtime validation supplies that guarantee.
+Rows match across slides by their direct order after flattening, not by React
+keys, content type, or a row name. Use `<Carousel.Row />` to retain an empty
+position between populated rows.
+
+### Proposed use
+
+```tsx
+<Carousel
+  labels={{
+    carousel: 'Featured articles',
+    previous: 'Previous article',
+    next: 'Next article',
+    slide: (index, total) => `Article ${index} of ${total}`,
+    goToSlide: (index, total) => `Go to article ${index} of ${total}`,
+  }}
+>
+  <Carousel.Slide id="a">
+    <Carousel.Row>
+      <ArticleHeading article={articles[0]} />
+    </Carousel.Row>
+    <Carousel.Row>
+      <ArticleImage article={articles[0]} />
+    </Carousel.Row>
+    <Carousel.Row>
+      <ArticleActions article={articles[0]} />
+    </Carousel.Row>
+  </Carousel.Slide>
+  <Carousel.Slide id="b">
+    <Carousel.Row>
+      <ArticleHeading article={articles[1]} />
+    </Carousel.Row>
+    <Carousel.Row>
+      <ArticleImage article={articles[1]} />
+    </Carousel.Row>
+    <Carousel.Row />
+  </Carousel.Slide>
+  <Carousel.Slide id="c">
+    <Carousel.Row>
+      <ArticleHeading article={articles[2]} />
+    </Carousel.Row>
+    <Carousel.Row>
+      <ArticleImage article={articles[2]} />
+    </Carousel.Row>
+    <Carousel.Row>
+      <ArticleActions article={articles[2]} />
+    </Carousel.Row>
+  </Carousel.Slide>
+</Carousel>
+```
+
+`ArticleHeading`, `ArticleImage`, and `ArticleActions` represent consumer-owned
+content components; Carousel assigns no special meaning to their types.
+
+```tsx
+<Carousel
+  className="featuredCarousel"
+  defaultSelectedIndex={1}
+  labels={articleCarouselLabels}
+  onSelectedIndexChange={(index) => setLastViewedArticle(index)}
+>
+  {articles.map((article) => (
+    <Carousel.Slide key={article.id} id={article.id}>
+      <Carousel.Row>
+        <ArticleHeading article={article} />
+      </Carousel.Row>
+      <Carousel.Row>
+        <ArticleImage article={article} />
+      </Carousel.Row>
+      <Carousel.Row>
+        <ArticleActions article={article} />
+      </Carousel.Row>
+    </Carousel.Slide>
+  ))}
+</Carousel>
+```
+
+## Token contract
+
+Use these Carousel-owned roles from `tokens/components.json`:
+
+| Visual role                                 | Token path                       | Alias and resolved value |
+| ------------------------------------------- | -------------------------------- | ------------------------ |
+| Gap between slide boxes                     | `carousel.slide-gap`             | `dimensions.md` (16px)   |
+| Gap between shared row boxes                | `carousel.row-gap`               | `dimensions.md` (16px)   |
+| Gap from viewport to controls row           | `carousel.viewport-controls-gap` | `dimensions.md` (16px)   |
+| Gap between dot Buttons                     | `carousel.dot-button-gap`        | `dimensions.sm` (8px)    |
+| Painted dot width and height in both states | `carousel.dot-size`              | `dimensions.sm` (8px)    |
+| Unselected dot fill                         | `carousel.dot-fill.default`      | `colors.border.default`  |
+| Selected dot fill                           | `carousel.dot-fill.selected`     | `colors.brand.default`   |
+
+Dots are CSS-drawn filled circles of the same size in both states. Use the
+existing `radius.interactive.rounded` role for their circular shape. Previous,
+next, and dot controls are icon-only `Button` components with `variant="ghost"`
+and `size="small"`; their hit areas, ghost backgrounds, and icon-slot dimensions
+come from Button. Ghost Buttons inherit color, so the controls row supplies the
+existing `colors.content.primary` role. The intended surrounding surfaces are
+`colors.surface.default` and `colors.surface.canvas` in both themes. The
+shared focus tokens apply to every Button and to the region on `:focus-visible`;
+there is no Carousel focus token.
+
+The 70% slide width, centered alignment, and 15% side allocations are
+proportional layout rules, so no viewport-edge token is needed. Carousel does
+not define typography tokens.
+
+## Required stories and checks
+
+- Default three-slide case with slide 1 selected, and slide 2 selected through
+  a dot. Assert the 70% selected width, positive token gap, 15% side
+  allocations with neighboring slide portions below 15%, edge contact, and
+  leading empty space with browser geometry assertions. Repeat in RTL.
+- More-than-three-slides case to prove the visible count stays at most three,
+  every dot reaches its slide, and repeated previous/next reaches all slides.
+- In the general Card-based stories, each slide has three corresponding
+  `Carousel.Row` positions for separate Card content lines, such as a heading,
+  body, and third line or action. Vary the content sizes intentionally across
+  slides. The Card surface spans and fills its slide's shared grid area. Assert
+  that each corresponding content row has matching top, bottom, and height
+  across slides within subpixel tolerance, and that each Card's outer bounds
+  fill its slide with equal dimensions across slides. Keep this check separate
+  from `LongSharedRows`, which demonstrates multiple shared rows without Cards.
+- With multiple differently sized rows, assert browser geometry for every
+  shared row position: its top, bottom, and height match across all slides
+  within subpixel tolerance, including offscreen slides and empty positions.
+  Assert equal spacing between consecutive row boxes and equal top, bottom,
+  and height for every slide box. Include a tall wrapping heading in one slide,
+  a tall image or other normal-flow block in a different row of another slide,
+  and an absent or explicitly empty row in a third slide. Assert each row grows
+  to fit its own tallest content without vertical clipping, while subsequent
+  rows remain aligned. Repeat after selecting another slide, narrowing the
+  viewport, loading size-changing content, and adding, removing, reordering,
+  and editing rows or slides. Row heights must continue to reflect every
+  slide, including offscreen ones, after layout settles. Check one slide with
+  rows and nonempty slides that all have zero `Carousel.Row` children.
+- Empty, one-slide, two-slide, and dynamic-list cases. The empty case retains
+  its named region and viewport, has zero dots, and shows two arrow Buttons with
+  `isDisabled`. The one-slide case retains its dot and two Buttons with
+  `isDisabled`. Assert the
+  two-slide 15% side allocations, including the gap on the occupied side.
+  Include long content and interactive slide descendants.
+- Children-structure checks: nested arrays and fragments flatten in order at
+  both structural levels; nullish and boolean structural children are ignored;
+  `<Carousel.Row />` retains an empty position. Reject text, DOM elements,
+  indirect component wrappers, and wrong compound parts at either level.
+  Reject missing, empty, or duplicate slide IDs. Verify mapped slides retain
+  selection by `id` while React keys support reconciliation, and verify
+  unlisted hyphenated attributes do not reach the DOM.
+- Loop-on and loop-off cases, including first/last wrapping or edge Buttons with
+  `isDisabled`, Embla's insufficient-content fallback, and drag selection in both
+  directions. Assert wrapped neighboring slide content fills the outer side
+  allocation for an effective loop and that fallback restores the blank edge.
+  In the Loop Storybook story, after effective loop behavior settles, assert the
+  rendered gap between every adjacent Card, including the wrapped last/first
+  join, matches the resolved value of the generated `carousel.slide-gap` token.
+- Keyboard interaction: Tab and Shift+Tab order through enabled arrows, dots,
+  and focusable slide content; native disabled arrows are skipped. Enter/Space
+  activation of enabled arrows and dots, focus retention, focus-visible ring geometry and tokens,
+  focus-driven slide movement, and focus transfer to the named region when a
+  focused slide is removed. Verify that the region is programmatically
+  focusable but not a normal Tab stop, with its shared ring under
+  keyboard-style `:focus-visible` and no ring for `:focus` alone. Test pointer
+  dragging separately.
+- Accessibility checks: named region; names and positions for all slides and
+  buttons; selected dot exposure; polite selected-slide-label announcement
+  after each kind of user navigation, no announcement on mount or data/prop
+  updates, and no duplicate announcement without a selection change; offscreen
+  slide treatment; theme contrast; forced-colors visibility; and Storybook
+  a11y results for every required story. Check that composed ghost Buttons
+  render native buttons with names and disabled semantics. For arrows with no
+  available movement, assert the native `disabled` attribute, verify they are
+  skipped by Tab, and confirm they cannot activate; do not expect the
+  focusable `aria-disabled` behavior used by pending Buttons.
+- Reduced-motion checks: previous/next and direct-dot jumps settle immediately;
+  dragging selects the intended slide and may use Embla 9.0.0-rc04's native
+  15–25ms drag-release settle.
+- Package-consumer check: peer installation, package import, and rendering in
+  a consumer with the selected Embla v9 RC. Type-check excluded props and
+  observe that disallowed hyphenated attributes do not reach the DOM.
+- Run `npm run lint`, `npm run format:check`, applicable unit and Storybook
+  tests, and typecheck/build in the implementation phase. Review rendered
+  layout against the approved Penpot frame and record its identifiers here.
+
+### Visual tests
+
+`Carousel.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+Every case renders the Carousel in an 800px-wide container, the viewport width
+of the approved Penpot review frame, with the article labels of the stories.
+Each slide has three shared `Carousel.Row` positions (a heading, a body whose
+length varies across slides, and an action line) over a Card that fills the
+slide, as in the Card-based stories. Before each screenshot, the test waits for
+the selected dot to have `aria-current="true"`, for the selected slide to be
+centered in the viewport, and for every slide box to stop moving.
+
+| Screenshot                     | Props and state                                                                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `carousel-first-selected`      | Three slides with slide 1 selected: empty inline-start side, next neighbor at the inline-end edge, disabled previous arrow.                   |
+| `carousel-middle-selected`     | Five slides with `defaultSelectedIndex={2}`: both neighbors clipped by the viewport edges, at most three visible slides, both arrows enabled. |
+| `carousel-last-selected`       | Three slides with `defaultSelectedIndex={2}`: empty inline-end side, disabled next arrow.                                                     |
+| `carousel-two-slides`          | Two slides with slide 1 selected: one empty side allocation, the other with the gap and the neighbor.                                         |
+| `carousel-one-slide`           | One slide: its selected dot and both arrows disabled.                                                                                         |
+| `carousel-empty`               | No slides: the empty viewport, no dots, and both arrows disabled.                                                                             |
+| `carousel-rtl`                 | Three slides with slide 1 selected in a `dir="rtl"` container: the mirrored arrangement with the empty side at the inline start (right).      |
+| `carousel-loop`                | Three slides with `loop` and slide 1 selected: the wrapped last slide fills the inline-start side.                                            |
+| `carousel-arrow-focus-visible` | Five slides with `defaultSelectedIndex={2}`, the previous arrow focused with the Tab key.                                                     |
+| `carousel-dot-focus-visible`   | Three slides with slide 1 selected, its dot focused with the Tab key (the disabled previous arrow is skipped).                                |
+| `carousel-dot-hovered`         | Three slides with slide 1 selected, the pointer over the unselected dot of slide 2.                                                           |
+
+## Workflow status
+
+- Specification: **approved by the user on 2026-11-18**, including the
+  children-based `Carousel.Slide`/`Carousel.Row` API, shared-row alignment, and
+  the revised reduced-motion contract. The user approved allowing Embla's
+  native short drag-release settle under reduced motion while requiring
+  immediate API-driven arrow and dot navigation. The exact v9 RC foundation was
+  inspected as recorded above. The Penpot composition approval is recorded
+  below. On **2026-11-20**, the user requested and approved using the Button
+  `isDisabled` prop for previous/next controls whenever Embla reports no move.
+  This includes zero or one slide, non-looping boundaries, and effective-loop
+  fallback. This correction aligns the specification with Button's actual
+  `isDisabled` contract: disabled arrows have native disabled semantics, are
+  skipped by Tab, and cannot activate. The focusable `aria-disabled` behavior
+  belongs to pending Buttons. The reduced-motion contract and other prior
+  approvals are unchanged.
+- Token visual intent: **approved by the user on 2026-11-18**. Slide, shared-row,
+  and viewport-to-controls gaps are 16px; the dot-button gap and painted dot
+  diameter are 8px. Both dots are filled circles of the same size, with
+  `colors.content.secondary` for default and `colors.brand.default` for
+  selected. Arrow and dot controls use small ghost Buttons with inherited
+  `colors.content.primary` on `colors.surface.default` or `.canvas` in both
+  themes.
+- Token definition: **approved by the user on 2026-11-18**. Seven Carousel
+  aliases and the resolved Token contract pass the token build, contrast
+  review, lint, and format checks.
+- Penpot token synchronization: **verified on 2026-11-18** in `02 - Components`
+  (`3be9e5e1-190f-8090-8008-8127e7be898f`). Seven Carousel tokens were
+  created; none were updated, replaced, or deleted. All seven managed sets
+  match the translated source, both themes resolve all 512 active references,
+  and light is active. Five Carousel dimensions remain generic Penpot
+  `dimension` mapping candidates under the current translator.
+- Icon prerequisite: `ChevronLeftIcon` and `ChevronLeftIconFilled` were added
+  from Google's 24px assets and verified on the `Icons` page in `02 - Components`
+  on 2026-11-18.
+- Penpot composition: **approved by the user on 2026-11-18** in `02 - Components`,
+  page `Carousel` (`c9eb81bc-8ad1-809f-8008-f6cb537e13a1`). Reusable component
+  `c9eb81bc-8ad1-809f-8008-f6d35a299cf7` and review board
+  `c9eb81bc-8ad1-809f-8008-f6d3e3296f1e` cover eight cases. Review-only,
+  token-bound outlines show every slide boundary; the reusable component has
+  no slide border. In first, middle, last, RTL, and effective-loop cases, the
+  selected slide is 560px in an 800px viewport with 120px on both sides (0px
+  center difference). Targeted previews were inspected after adding outlines.
+  The linked Button focus state uses an inner Penpot stroke; its browser outline
+  offset remains a rendering difference for review.
+- React implementation: **complete**. After the revised spec was approved on
+  2026-11-18, a fresh implementation review confirmed that existing code and
+  reduced-motion tests match the updated contract; `Carousel.docs.mdx` now
+  describes it. Typecheck, ESLint, Stylelint, Prettier, Carousel tests (19/19),
+  Storybook tests (213/213), Storybook build, library build, and package exports
+  (23 targets) pass. Visual snapshot execution is **SKIPPED_ENV** because `sh`
+  and Docker are unavailable. Independent validation rounds 1–3: **FAIL**;
+  round 2's reduced-motion drag-settling conflict is resolved by the revised,
+  user-approved specification. The workflow stopped after three failing rounds;
+  see `.validation/Carousel.md` for the remaining findings.
+- User-requested follow-up on 2026-11-20: previous and next controls now use
+  the shared Button's `isDisabled` prop for unavailable movement, with native
+  disabled semantics, suppressed activation, and Tab skipping covered by
+  focused tests. Storybook's general Carousel stories use Card content on the
+  token-backed canvas surface; `LongSharedRows` remains the shared-row example.
+  Typecheck, ESLint, Stylelint, Prettier, Carousel tests (19/19), Storybook
+  tests (213/213), Storybook build, and library build pass. The prior full
+  independent validation remains **FAIL**; no further independent round was
+  run after the three-round workflow limit. In the same 2026-11-20 follow-up,
+  the user requested and approved a Storybook requirement for the general
+  single-row Card stories: Cards stretch to fill their shared row track and
+  have equal outer top, bottom, and height across slides with varied content.
+  The Card story style uses `block-size: 100%` and border-box sizing; its
+  Chromium geometry assertion checks each Card against the shared row and the
+  other Cards. Removing either sizing declaration makes the assertion fail.
+  `LongSharedRows` remains the separate multiple-row example. The follow-up's
+  typecheck, ESLint, Stylelint, Prettier, Carousel tests (19/19), Storybook
+  tests (213/213), and Storybook build pass. No new full independent review was
+  run; the prior round-3 result remains **FAIL**.
+- On **2026-11-20**, the user approved expanding the general Card-story
+  geometry requirement to three corresponding shared `Carousel.Row` positions
+  with intentionally varied content sizes. Each content row must align across
+  slides, while the Card surface fills the slide's shared grid area and Cards
+  have equal outer dimensions. `LongSharedRows` remains a separate example.
+  The user also approved requiring the effective Loop story to assert that every
+  adjacent Card gap, including the wrapped last/first join after loop behavior
+  settles, matches the generated `carousel.slide-gap` token.
+- Follow-up implementation on **2026-11-20** adds a third shared row with
+  varied content to the Card stories and verifies cross-slide row and Card
+  geometry. The Loop story verifies the wrapped join's gap against
+  `carousel.slide-gap`; reproducing the report's zero-gap condition led to a
+  loop-only terminal slide margin using that token. The normal and two-slide
+  loop fallback geometry remain covered. Carousel tests (19/19), focused
+  Storybook tests (10/10), Storybook build, typecheck, ESLint, Stylelint, and
+  Prettier pass. Mutation probes confirm the row-alignment, fallback-width, and
+  wrapped-gap assertions fail when their corresponding implementation is
+  removed or regressed. No new full independent review was run; the prior
+  round-3 result remains **FAIL** with findings recorded in
+  `.validation/Carousel.md`.
+- Visual regression on **2026-11-20**: **PASS**. `Carousel.test.visual.tsx`
+  implements the [Visual tests](#visual-tests) cases, and their 22 baselines
+  (11 cases in both themes) were generated in the Playwright Docker image and
+  inspected. A subsequent full `npm run test:visual` run without `--update`
+  passes (290/290, including Carousel 22/22), replacing the earlier
+  **SKIPPED_ENV** visual status.
+- `docs/component-generation-order.md` lists Carousel as step 16, after its
+  Button dependency.

@@ -1,0 +1,451 @@
+# Tag
+
+## Component classification
+
+- Participates in HTML forms: **no**. A Tag does not submit a value by itself.
+- Storybook title: `Components/TagGroup`, shared with TagGroup. Exactly one
+  `src/components/TagGroup/TagGroup.stories.tsx` and one
+  `src/components/TagGroup/TagGroup.docs.mdx` present this family. Tag's
+  specification and implementation live directly under `src/components/Tag/`.
+
+## Purpose and implementation foundation
+
+Tag is one interactive item in a TagGroup. It presents optional visible text
+and an optional leading icon, with at least one required. It can be selected,
+unselected in a nonremovable group, or removed in a removable group. Its type
+changes visual treatment only. It does not navigate or perform an item action.
+
+Wrap React Aria Components `Tag` inside the design-system Tag. It must be a
+child of the design-system TagGroup's internal React Aria `TagList`. Use React
+Aria for the row, selection state, keyboard behavior, removal slot, focus, and
+disabled state. Use the existing design-system `CloseButton slot="remove"`
+when removal is enabled. Use Typography for visible text and a caller-supplied
+shared icon for the leading icon. Do not recreate grid behavior by hand.
+
+The [React Aria TagGroup documentation](https://react-aria.adobe.com/TagGroup)
+defines Tag composition. Installed `react-aria-components@1.22.1` source in
+`node_modules/react-aria-components/dist/private/TagGroup.js` confirms that a
+Tag row renders a `div`, receives selection/focus/disabled state attributes,
+and supplies its nested button with the `remove` slot. Installed
+`react-aria/dist/private/tag/useTag.mjs` confirms that group `onRemove` enables
+removal for all Tags, that the remove button sends a one-key set, and that
+Delete/Backspace sends all selected keys when the focused Tag is selected.
+
+## Anatomy
+
+- React Aria Tag row and its internal grid cell.
+- Optional caller-supplied leading icon, before text, decorative to assistive
+  technology.
+- Optional visible text rendered with Typography. When text is absent, visually
+  hidden native text exposes `accessibleLabel` inside the Tag.
+- When the group is removable and the Tag is enabled, a design-system
+  `CloseButton slot="remove"` after text. The caller supplies `removeLabel` for
+  the button's localized accessible name.
+
+## Types, sizes, and states
+
+- `type` is a required `ContentColor` with no runtime default. The idle
+  palette follows the corresponding Chip type's surface and content pairing.
+  Type does not choose an icon, change semantics, or announce status.
+- Size comes only from the parent TagGroup: `small`, `medium`, or `large`.
+  Individual Tag has no size prop. Visible text uses Typography
+  `variant="content"`, `scale="ui"`, with `sm`, `md`, or `lg` for inherited
+  small, medium, or large respectively, following Button's size mapping. Icon
+  geometry follows the inherited size.
+- Relevant states: idle, hovered, pressed, focus-visible, selected, disabled,
+  and removable. Selected and removable may coexist. Disabled takes
+  interaction precedence: it cannot change selection or be removed and has no
+  close button. A previously selected Tag can become disabled; it retains its
+  selected state while the disabled treatment makes its inoperability clear.
+  Focus-visible uses the shared ring, including when selected.
+- A selected Tag has a visible border contour around its type-colored surface.
+  The border uses the corresponding type's content color role and reaches 3:1
+  non-text contrast against its surface in both themes. The same border width
+  is allocated in idle state with a transparent border, so selection does not
+  change geometry. Hover and press keep the selected contour visible and at
+  3:1 contrast; the focus ring remains a separate indication. Forced colors
+  must retain a visible selected contour. Selection and disabled states remain
+  distinguishable without relying on color alone; type color alone conveys no
+  semantic status.
+
+## Behavior
+
+- Require at least one of `text` or `leadingIcon`. With visible text,
+  render it after the icon. With icon only, require a nonempty
+  `accessibleLabel` and expose it as visually hidden native text. Reject empty
+  or whitespace-only strings for text, `accessibleLabel`, and `removeLabel`.
+  Neither an empty Tag nor an unnamed icon-only Tag is supported.
+- Keep the Tag's content complete and on one line. Long text grows the Tag
+  horizontally rather than clipping or ellipsizing it; TagGroup wraps whole
+  Tags when the row is narrow. An ancestor that constrains overall width owns
+  any remaining horizontal overflow.
+- Every Tag has a stable unique `id` matching its collection key, selection
+  key, and removal key. Set React Aria's `textValue` to the visible text, or to
+  `accessibleLabel` for icon-only Tags, because Typography and icon wrappers
+  make the React Aria children nonplain. Set the icon-only Tag's accessible
+  label as needed for its grid cell, and keep its icon decorative.
+- In a nonremovable group, pressing or Space on a selected Tag unselects it
+  through React Aria's selection behavior. No close button appears. In a
+  removable group, all enabled Tags show a close button; a selected Tag stays
+  selected on row press, Space, and Escape until removed. TagGroup enforces
+  that invariant through React Aria's controlled selection callback. React
+  Aria's removal slot and Delete/Backspace keys invoke group `onRemove`.
+- `removeLabel` must be passed whenever the parent group has `onRemove`, even
+  though TypeScript cannot infer that cross-component condition. TagGroup/Tag
+  validates it at runtime. The label is used for the remove control's
+  accessible name, including the specific Tag, for example `Remove Travel`.
+  The existing CloseButton specification states that the React Aria slot
+  supplies `aria-labelledby`, which wins over `aria-label`. Therefore Tag
+  supplies a reference to its `removeLabel` text using
+  `CloseButton`'s `aria-labelledby` prop; passing only `aria-label` would not
+  change the exposed name. Preserve the slot's React Aria `onPress` behavior.
+- No Tag animation or transition is required, including under
+  `prefers-reduced-motion`.
+
+## Accessibility
+
+The Tag row receives React Aria grid-row semantics and selected/disabled
+exposure. The group provides the list's accessible name. Text or the
+icon-only hidden label names the Tag; type color and icon alone do not convey
+meaning. The leading icon is hidden from the accessibility tree. The close
+button has an item-specific, localized accessible name from `removeLabel`.
+
+React Aria manages Tab, arrow-key navigation, press, Space, Enter,
+Delete/Backspace, focus movement, and focus return after removal. Enabled
+Tags have a visible shared focus ring on the perceived control; the remove
+button uses CloseButton's own shared focus ring. Check the Tag ring against
+the surrounding host surface and the remove button ring against the Tag
+surface underneath it. Use `colors.focus.ring-inverse` when a ring is painted
+directly on `colors.surface.inverse`. Test focus on
+both elements in light, dark, and forced-colors modes. Disabled Tags are not
+focusable, selectable, or removable. Selection and removal changes must remain
+understandable in a screen reader and must not be represented only by visual
+styling.
+
+## Content guidance
+
+Use concise, distinguishable text. For icon-only Tags, provide a meaningful
+localized `accessibleLabel`; decorative icons must not substitute for a
+label. In removable groups, provide a distinct localized `removeLabel` that
+states the action and identifies the item. Tags may have long labels, which
+remain complete on one line. Do not put additional interactive controls
+inside a Tag.
+
+Use `type="inverse"` when the Tag itself needs an inverted surface and
+foreground pair. Its surrounding TagGroup surface determines the Tag's outer
+focus ring.
+
+## Public API
+
+The content props form a union: visible `text` may have an optional
+`leadingIcon` and exclude `accessibleLabel`; without visible text, require
+`leadingIcon` and `accessibleLabel`. The wrapper maps `text` to React Aria's
+`textValue` and renders it inside Typography; public `children` is excluded.
+`id` and `isDisabled` retain their types from React Aria Components 1.22.1's
+`TagProps` in `react-aria-components`, selected with `Pick`. The wrapper makes
+`id` required and narrows the upstream state-based `className` to `string`.
+It exposes no other React Aria Tag props, refs, events, or DOM attributes;
+`href`, `target`, `rel`, `onAction`, `onPress`, `style`, `role`, `tabIndex`,
+`aria-*`, and `data-*` are excluded. The string `className` is added to the Tag
+row while preserving the component's own class and state styles.
+
+| Prop              | Type                                                                                                            | Default         | Description                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------- |
+| `id`              | `Key`                                                                                                           | none (required) | Unique stable collection, selection, and removal key.                       |
+| `type`            | `ContentColor` (`brand \| error \| inverse \| neutral \| primary \| secondary \| subtle \| success \| warning`) | none (required) | Selects the coordinated surface, content, and selected-border roles.        |
+| `text`            | `string`                                                                                                        | none            | Visible Tag text; required unless `leadingIcon` is supplied.                |
+| `leadingIcon`     | `ReactNode`                                                                                                     | none            | Decorative icon before visible text, or the icon in an icon-only Tag.       |
+| `accessibleLabel` | `string`                                                                                                        | none            | Required for icon-only Tag; exposed as hidden text and item name.           |
+| `removeLabel`     | `string`                                                                                                        | none            | Required when parent TagGroup has `onRemove`; accessible close-button name. |
+| `className`       | `string`                                                                                                        | none            | Additional class on the React Aria Tag row.                                 |
+
+Consumers import the generated `ContentColor` from the package root. The
+`TagType` export is removed from the root and Tag subpath.
+
+Simple use:
+
+```tsx
+<TagGroup label="Topics" size="medium" selectionMode="multiple">
+  <Tag id="news" type="neutral" text="News" />
+</TagGroup>
+```
+
+Removable icon use:
+
+```tsx
+<TagGroup label="Filters" size="small" onRemove={removeFilters}>
+  <Tag
+    id="status"
+    type="secondary"
+    text="Status"
+    leadingIcon={<InfoIcon aria-label="" />}
+    removeLabel="Remove status filter"
+  />
+</TagGroup>
+```
+
+Icon-only use:
+
+```tsx
+<TagGroup aria-label="Pinned filters" size="small">
+  <Tag
+    id="urgent"
+    type="warning"
+    leadingIcon={<WarningIcon aria-label="" />}
+    accessibleLabel="Urgent"
+  />
+</TagGroup>
+```
+
+## Token contract
+
+Each type has `tag.<type>.background`, `tag.<type>.content`, and
+`tag.<type>.selected-border` tokens. The idle surface and content match the
+[Chip token contract](../Chip/Chip.spec.mdx#token-contract). Each selected-border
+token aliases the same semantic role as its type's content.
+
+| Type        | Idle background target   | Text, icon, and selected border target |
+| ----------- | ------------------------ | -------------------------------------- |
+| `neutral`   | `colors.surface.subtle`  | `colors.content.primary`               |
+| `brand`     | `colors.brand.subtle`    | `colors.content.brand`                 |
+| `primary`   | `colors.surface.canvas`  | `colors.content.primary`               |
+| `secondary` | `colors.surface.subtle`  | `colors.content.secondary`             |
+| `subtle`    | `colors.surface.default` | `colors.content.subtle`                |
+| `inverse`   | `colors.surface.inverse` | `colors.content.inverse`               |
+| `success`   | `colors.surface.success` | `colors.content.success`               |
+| `warning`   | `colors.surface.warning` | `colors.content.warning`               |
+| `error`     | `colors.surface.error`   | `colors.content.error`                 |
+
+Selection keeps the current state's surface and content and applies its
+selected border. The 2px `tag.border-width` aliases `borders.md` in every
+state. The unselected `tag.border.idle` aliases `colors.transparent` to
+reserve that width without a layout change.
+
+| State                             | Token path                       | Semantic target                  | Application                                            |
+| --------------------------------- | -------------------------------- | -------------------------------- | ------------------------------------------------------ |
+| Enabled hover                     | `tag.hover.background`           | `colors.surface.default`         | All types except `subtle` and `inverse`.               |
+| Enabled press                     | `tag.pressed.background`         | `colors.surface.canvas`          | All types except `primary`, `subtle`, and `inverse`.   |
+| Enabled press, primary            | `tag.primary.pressed.background` | `colors.surface.subtle`          | Distinguishes press from the primary idle canvas fill. |
+| Enabled hover, subtle and inverse | `tag.overlay.hover`              | `colors.overlay.hover-inverse`   | Composite over the idle background.                    |
+| Enabled press, subtle and inverse | `tag.overlay.pressed`            | `colors.overlay.pressed-inverse` | Composite over the idle background in place of hover.  |
+| Disabled background               | `tag.disabled.background`        | `colors.surface.subtle`          | All types.                                             |
+| Disabled content                  | `tag.disabled.content`           | `colors.content.secondary`       | Replaces the type text and icon color.                 |
+| Selected disabled border          | `tag.disabled.selected-border`   | `colors.content.secondary`       | Replaces the type selected border.                     |
+
+The opposite-polarity overlays are neutral 100 at 8% or 16% in light, and
+neutral 950 at 8% or 16% in dark. They affect the surface only. The subtle Tag
+uses an intentionally faint tint to preserve the shared subtle text color.
+Its idle, hover, and press fills approximate `#ffffff`, `#fefefe`, and
+`#fdfdfd` in light, and `#14161d`, `#13151c`, and `#13151c` in dark.
+Disabled styling takes precedence over all interaction treatments.
+
+Measure the selected contour at the inner edge against the current Tag fill.
+An inverse Tag contour can match the outer host color, so check the perceived
+contour in rendered examples. For the remove glyph, composite the ghost
+Button's own hover or press overlay over the current Tag fill. For the remove
+focus ring, use the standard ring on standard Tag fills and
+`colors.focus.ring-inverse` on the inverse Tag's idle and tinted fills. The
+outer Tag ring follows the surrounding host, independently of its type and state.
+
+The `tag.<size>` roles resolve the geometry inherited from TagGroup:
+
+| Size     | `height` minimum          | `padding-inline`         | `padding-block`           | `icon.width`             | `icon-text.gap`         | `content-close.gap`     |
+| -------- | ------------------------- | ------------------------ | ------------------------- | ------------------------ | ----------------------- | ----------------------- |
+| `small`  | `{dimensions.36}` (36px)  | `{dimensions.sm}` (8px)  | `{dimensions.none}` (0px) | `{dimensions.md}` (16px) | `{dimensions.xs}` (4px) | `{dimensions.xs}` (4px) |
+| `medium` | `{dimensions.40}` (40px)  | `{dimensions.12}` (12px) | `{dimensions.2}` (2px)    | `{dimensions.20}` (20px) | `{dimensions.sm}` (8px) | `{dimensions.sm}` (8px) |
+| `large`  | `{dimensions.2xl}` (48px) | `{dimensions.md}` (16px) | `{dimensions.xs}` (4px)   | `{dimensions.lg}` (24px) | `{dimensions.sm}` (8px) | `{dimensions.sm}` (8px) |
+
+`tag.<size>.radius` is `{radius.rounded}` in all three sizes. Apply
+`icon.width` to both icon dimensions. The content-to-close gap applies only
+when the enabled Tag has a CloseButton.
+
+In forced colors, CSS uses system `Canvas` for fill, `CanvasText` for enabled
+content and selected border, `Canvas` for the idle border, and `GrayText` for
+disabled content. A selected disabled Tag keeps a `CanvasText` contour.
+These system colors are a CSS design contract, not DTCG tokens. The shared
+focus-ring tokens apply to the Tag and CloseButton; Tag defines no focus-ring
+alias. Typography supplies visible text styling, so Tag defines no typography
+tokens. No motion tokens are needed.
+
+## Required examples and checks
+
+- In the one TagGroup family story file, show all nine types and all three
+  inherited sizes; text-only, leading-icon with text, and icon-only content;
+  selected, disabled, removable, and focus-visible states; long labels; and
+  both group and Tag class customization.
+- Assert icon/text/button order, complete one-line content, whole-Tag wrapping
+  in the group, hidden icon exposure, and icon-only accessible naming.
+- Assert the exact public prop surface with TypeScript scratch cases. Reject
+  `inherit`, `info`, `information`, and unrestricted strings for `type`.
+  Reject empty content and blank labels at runtime; verify excluded inherited
+  attributes cannot change row semantics if passed around the types.
+- Assert React Aria selection and keyboard behavior, including no close button
+  in nonremovable groups, required `removeLabel` in removable groups,
+  item-specific close-button naming, one-key close-button removal,
+  selected-set Delete/Backspace removal, disabled behavior, and focus after
+  removal.
+- Verify the shared focus ring on the Tag and CloseButton without layout
+  shift, light and dark type and selected-border contrast, selected/disabled
+  distinction in forced colors, and behavior under larger font size and text
+  spacing. Assert equal Tag geometry before and after selection, a visible
+  selected contour through hover and press, and a distinct focus ring. For
+  `inverse`, measure the remove-control ring against the Tag surface and the
+  outer ring against the TagGroup host. Run Storybook accessibility checks for
+  every family story.
+
+## Acceptance criteria
+
+- A Tag has text, a leading icon, or both, and every composition has an
+  accessible name. Its nine type values and inherited size choose the defined
+  visual roles, and selected state adds a visible border without layout shift.
+- React Aria retains ownership of grid, selection, keyboard, removal, and
+  focus behavior. The group-level selection invariant and removal behavior
+  match the TagGroup specification.
+- The public props, token roles, approved Penpot composition, and one shared
+  family story/docs pair agree with the implemented behavior.
+
+## Workflow status
+
+The user approved the shared `ContentColor` specification revision on
+2026-12-03 and the type and interaction mappings on 2026-12-04.
+Penpot token synchronization passed on 2026-12-04 in `02 - Components`,
+with exact catalog parity and no unresolved tokens in either theme.
+The 52 Tag variants and `Tag / Added colors and interaction examples` review
+board were approved in Penpot on 2026-12-04. React implementation is
+authorized.
+
+### Prior specification and implementation evidence
+
+The product contract was resolved on 2026-11-23: the user approved the
+required six-type API, icon-only naming, one-line content, inherited size and
+the documented selection/removal behavior. For selected appearance, the
+coordinator chose a visible border after considering an inversion of Chip's
+surface and content colors. Inversion preserves the color pair's contrast but
+would make selection depend on color alone and create strong selected fills
+across the six types; the border adds a contour while preserving each type's
+palette. The user approved this specification on 2026-11-24. TagGroup and Tag
+are listed as one family at #18 in the generation order. No material
+specification decisions remain. Token values were approved on 2026-11-24.
+Penpot composition was authored and approved by the user on 2026-11-24. React
+implementation is authorized. In `02 - Components`
+(`3be9e5e1-190f-8090-8008-8127e7be898f`), on the shared `TagGroup` page
+(`5dfc3639-24b8-80b6-8008-fde39310d1dc`), the `Tag` variant set has 35
+variants (library set ID `5dfc3639-24b8-80b6-8008-fdfeef48b511`; page board ID
+`5dfc3639-24b8-80b6-8008-fdff2ab844a6`). Its axes cover all six approved
+types, three sizes, three content patterns, five states, both selection
+values, and group-scoped removal context. The 18 type-by-size baseline
+variants are present, with representative content and state variants.
+
+The review composition is board `Tag · TagGroup Review`
+(`5dfc3639-24b8-80b6-8008-fe0937b79396`). It shows the six-type by three-size
+matrix, text-only, leading-icon-plus-text, icon-only with hidden Typography
+label, selected removable, hovered, pressed, focus-visible, disabled, and a
+focus-visible linked CloseButton. It also shows selected-removable behavior
+in multiple selection mode, group removal, a disabled Tag without a close
+control, wrapping and long content, and RTL ordering. `InfoIcon` is the
+representative shared icon. Tag text remains linked to Typography and removal
+controls remain linked to CloseButton. The review states the inherited text
+mapping: Tag small/medium/large use Typography sm/md/lg.
+
+Readbacks confirmed the intended `tag.*` content, state, size, padding,
+border, and focus-ring bindings. The idle and selected Tag border is an inner
+2px stroke. The visible focus ring extends 2px beyond the Tag bounds, and the
+Tag and review-frame parents have clipping disabled. PNG export of the full
+review board and the focused CloseButton example each timed out at Penpot's
+30-second limit, so the composition still requires user visual review. After
+the user reported that Penpot reconnected, the coordinator retried PNG and SVG
+export of the review board and PNG export of the Tag main board; all three
+requests timed out after 60 seconds.
+
+After the user requested cleanup of overlapping TagGroup review content, the
+family assets were reorganized on 2026-11-24 without changing their IDs or
+variants. On the same `TagGroup` page, the Tag set is now at `(0, 0)` with
+bounds `3490 × 96`, the TagGroup set is at `(3610, 0)` with bounds
+`2110 × 120`, and the existing review board is at `(0, 220)` with bounds
+`1500 × 1860`. The sets have 120px between them; the review has a 124px gap
+below Tag and a 2110px horizontal gap from TagGroup. The review's 26 rows now
+fit within its existing 20px padding, align to the same 1450px row width, and
+retain 16px section gaps. Clip content remains off. Page-level bounds have no
+intersections, and no effectively visible review descendant crosses the frame
+boundary. Readback preserved both set IDs, all 35 Tag and 12 TagGroup variants,
+and the family snapshot of 1,228 shapes, 1,199 linked component instances, and
+966 token-bound shapes. The targeted PNG export succeeded after cleanup; the
+earlier export timeouts are resolved for this review board. The user approved
+the cleaned Penpot composition on 2026-11-24; React implementation is authorized.
+
+The first token draft built and passed lint and format, but disabled text
+contrast was 3.90:1 in light and 4.06:1 in dark, below the shared 4.5:1 rule.
+The user approved changing `tag.disabled.content` to
+`{colors.content.secondary}` on 2026-11-24. The corrected `tag-group` and `tag`
+token draft then passed contrast review, token build, lint, format, and Penpot
+payload preflight on 2026-11-24. The user approved the mapping on 2026-11-24,
+and Penpot synchronization completed the same day.
+
+The sync target was Penpot file `02 - Components`
+(`3be9e5e1-190f-8090-8008-8127e7be898f`), the shared `TagGroup` page
+(`5dfc3639-24b8-80b6-8008-fde39310d1dc`), and the `components` token set
+(`17a796d5-9b09-80ff-8008-81ce6da8ffaf`). It created the 46 `tag.*` tokens;
+the shared family sync also created three `tag-group.*` gap tokens. No tokens
+were updated, replaced, or deleted. The 49 Tag/TagGroup tokens match their
+translated names, Penpot types, values, and descriptions exactly. The final
+representable set counts were primitives 118, semantic/display 25,
+semantic/motion 7, semantic/typography 24, semantic/light 32,
+semantic/dark 32, and components 379. Each set matched its translated source
+catalog; no unexpected destination tokens were found. No shape bindings needed
+review because the sync created tokens only.
+
+Both color-scheme themes retained their approved set membership. All 585
+active tokens resolved in light and all 585 resolved in dark; there were zero
+unresolved references. All 12 typography tokens per theme had numeric font
+size, letter spacing, and line height. The one shadow token per theme had
+numeric layer geometry, a string color, and a boolean inset. Light was restored
+as the active theme. The 13 primitive, 17 semantic/motion, and nine component
+exclusions are absent from Penpot; their exact source names, types, and raw
+values are recorded below. No exclusions were coerced or silently omitted.
+
+Explicit exclusions (each reason is `Penpot has no DTCG <type> token type.`):
+
+- `primitives`, 13: `motion.duration.0` (`duration`, `{"value":0,"unit":"ms"}`), `motion.duration.100` (`duration`, `{"value":100,"unit":"ms"}`), `motion.duration.150` (`duration`, `{"value":150,"unit":"ms"}`), `motion.duration.200` (`duration`, `{"value":200,"unit":"ms"}`), `motion.duration.300` (`duration`, `{"value":300,"unit":"ms"}`), `motion.duration.500` (`duration`, `{"value":500,"unit":"ms"}`), `motion.duration.1000` (`duration`, `{"value":1000,"unit":"ms"}`), `motion.count.infinite` (`string`, `"infinite"`), `motion.easing.linear` (`cubicBezier`, `[0,0,1,1]`), `motion.easing.standard` (`cubicBezier`, `[0.4,0,0.2,1]`), `motion.easing.accelerate` (`cubicBezier`, `[0.4,0,1,1]`), `motion.easing.decelerate` (`cubicBezier`, `[0,0,0.2,1]`), `motion.easing.emphasized` (`cubicBezier`, `[0.2,0,0,1]`).
+- `semantic/motion`, 17: `motion.feedback.duration` (`duration`, `"{motion.duration.150}"`), `motion.feedback.easing` (`cubicBezier`, `"{motion.easing.standard}"`), `motion.control.duration` (`duration`, `"{motion.duration.100}"`), `motion.control.easing` (`cubicBezier`, `"{motion.easing.standard}"`), `motion.enter.duration` (`duration`, `"{motion.duration.200}"`), `motion.enter.easing` (`cubicBezier`, `"{motion.easing.decelerate}"`), `motion.exit.duration` (`duration`, `"{motion.duration.150}"`), `motion.exit.easing` (`cubicBezier`, `"{motion.easing.accelerate}"`), `motion.transition.duration` (`duration`, `"{motion.duration.300}"`), `motion.transition.easing` (`cubicBezier`, `"{motion.easing.standard}"`), `motion.emphasis.duration` (`duration`, `"{motion.duration.500}"`), `motion.emphasis.easing` (`cubicBezier`, `"{motion.easing.emphasized}"`), `motion.loading.duration` (`duration`, `"{motion.duration.1000}"`), `motion.loading.easing` (`cubicBezier`, `"{motion.easing.linear}"`), `motion.loading.count` (`string`, `"{motion.count.infinite}"`), `motion.reduced.duration` (`duration`, `"{motion.duration.0}"`), `motion.reduced.easing` (`cubicBezier`, `"{motion.easing.linear}"`).
+- `components`, 9: `link.text-decoration` (`string`, `"none"`), `spinner.motion.loading.duration` (`duration`, `"{motion.loading.duration}"`), `spinner.motion.loading.easing` (`cubicBezier`, `"{motion.loading.easing}"`), `spinner.motion.loading.count` (`string`, `"{motion.loading.count}"`), `spinner.motion.reduced.duration` (`duration`, `"{motion.reduced.duration}"`), `spinner.motion.reduced.easing` (`cubicBezier`, `"{motion.reduced.easing}"`), `skeleton.motion.shimmer.duration` (`duration`, `"{motion.loading.duration}"`), `skeleton.motion.shimmer.easing` (`cubicBezier`, `"{motion.loading.easing}"`), `skeleton.motion.shimmer.count` (`string`, `"{motion.loading.count}"`).
+
+React implementation and the shared family Storybook/docs are complete. Tag and
+TagGroup use the installed React Aria Components 1.22.1 collection, selection,
+focus, and removal behavior. In forced colors, Tag opts out of browser color
+normalization while setting explicit Canvas, CanvasText, and GrayText values;
+this preserves the approved idle Canvas versus selected CanvasText contour.
+Icon-only naming uses React Aria's textValue from accessibleLabel.
+
+Verification on 2026-11-24: token build, ESLint (zero errors; three advisory
+warnings), Stylelint, Prettier, typecheck, production build, package exports
+(all 23 targets), Storybook accessibility tests (228/228), focused Tag and
+TagGroup tests (52/52), and component layout contracts (23/23) passed. Component
+usage reports found no unused candidates. Mutation probes caught the Tag size,
+type contour, hover, focus, icon-only textValue, removeLabel, disabled-removal,
+forced-color contour, TagGroup gap, nonremovable toggle, removable-selection
+retention, and remove/re-add selection rules; each source file was restored and
+byte-compared after its probe.
+
+Rules not individually mutation-probed: group naming/description relationships,
+collection-key validation and removal payloads, disabled-key and RTL keyboard
+navigation, focus return after the last removal, public-prop filtering,
+invalid-label guards, decorative-icon exposure, disabled contrast, and the
+CloseButton forced-colors focus ring. Their direct browser tests passed.
+
+The full unit suite reported 1057/1060 passing. Its only failures were outside
+the Tag family: CloseButton's hover background expectation (the focused test
+passed in isolation), Link's Projects hover timeout, and Toast's alertdialog
+hover timeout. Tag and TagGroup passed immediately before and after the
+isolated CloseButton test; their forced-colors cleanup resets to none after each
+test. Visual execution was SKIPPED_ENV because sh and Docker were unavailable.
+
+Validation follow-up on 2026-11-24 resolved the independent Tag and TagGroup
+findings. The focused Tag family suite passed 65/65; the complete unit suite
+passed 1,073/1,073; Storybook tests passed 228/228. Typecheck, ESLint (zero
+errors; three warnings), Stylelint, Prettier, Storybook build, production
+build, and package export check (all 23 targets) passed. Usage reports found no
+unused candidates. Mutation probes caught selected-border mapping, light and
+dark contour contrast, hover and pressed contrast, idle-to-selected geometry,
+per-item remove naming, and normalized-key validation in static and dynamic
+collections; each mutated file was restored and byte-checked. Visual regression
+remains SKIPPED_ENV because `sh` and Docker are unavailable.

@@ -1,0 +1,71 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as TagGroupStories from './TagGroup.stories'
+
+<Meta of={TagGroupStories} />
+
+# Tag and TagGroup
+
+## Purpose and usage
+
+TagGroup presents a named collection of labels, categories, keywords, or
+filters. Tags can be selected in a multiple-selection group and removed when
+the group supplies an `onRemove` handler. Use a TagGroup for compact metadata
+or filter choices; use a different collection component when items navigate or
+perform separate actions.
+
+## Basic usage
+
+Compose Tag items inside a named TagGroup. The group size sets each Tag's
+geometry, and a Tag's `type` changes only its visual treatment.
+
+```tsx
+import { Tag, TagGroup } from '@jbcazaux/robe-ui'
+
+function TopicFilters() {
+  return (
+    <TagGroup label="Topics" selectionMode="multiple" size="medium">
+      <Tag id="news" text="News" type="neutral" />
+      <Tag id="travel" text="Travel" type="brand" />
+    </TagGroup>
+  )
+}
+```
+
+<Canvas of={TagGroupStories.AllTypesAndSizes} />
+
+## Advanced usage
+
+When `onRemove` is present, every enabled Tag is removable and needs a
+localized `removeLabel`. Selected Tags remain selected until the caller removes
+them from the collection. For dynamic collections, update the items in the
+`onRemove` callback:
+
+```tsx
+import { useState } from 'react'
+import { Tag, TagGroup } from '@jbcazaux/robe-ui'
+
+function RemovableTopics() {
+  const [topics, setTopics] = useState([{ id: 'news', name: 'News' }])
+
+  return (
+    <TagGroup
+      items={topics}
+      label="Topics"
+      onRemove={(keys) =>
+        setTopics((current) => current.filter((topic) => !keys.has(topic.id)))
+      }
+      size="small"
+    >
+      {(topic) => (
+        <Tag
+          id={topic.id}
+          removeLabel={`Remove ${topic.name}`}
+          text={topic.name}
+          type="neutral"
+        />
+      )}
+    </TagGroup>
+  )
+}
+```

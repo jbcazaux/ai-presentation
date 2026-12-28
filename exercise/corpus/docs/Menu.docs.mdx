@@ -1,0 +1,63 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+import { Collection } from 'react-aria-components'
+
+import * as MenuStories from './Menu.stories'
+import { Button } from '../Button'
+import { Menu } from './index'
+
+<Meta of={MenuStories} />
+
+# Menu
+
+## Purpose and usage
+
+Menu presents actions and optional selections in a popup. It supports grouped
+items, submenus, and incremental loading. Each menu needs its own accessible
+name, and the trigger needs a name of its own.
+
+## Basic usage
+
+```tsx
+function AccountActions() {
+  return (
+    <Menu.Trigger>
+      <Button>Account</Button>
+      <Menu aria-label="Account actions">
+        <Menu.Header label="Jean Dupont" description="jean@example.com" />
+        <Menu.Separator />
+        <Menu.Item id="profile" label="Profile" />
+        <Menu.Item id="settings" label="Settings" />
+      </Menu>
+    </Menu.Trigger>
+  )
+}
+```
+
+<Canvas of={MenuStories.Playground} />
+
+## Advanced usage
+
+Use a React Aria `Collection` as a direct child after `Menu.Header` when the
+menu items are dynamic. The caller controls whether to render a following
+separator when the collection is empty. `Menu.Section` can also render dynamic
+items after its visible heading.
+
+```tsx
+function TeamMenu({ people }) {
+  return (
+    <Menu.Trigger>
+      <Button>People</Button>
+      <Menu aria-label="People">
+        <Menu.Header label="Team members" />
+        {people.length > 0 ? <Menu.Separator /> : null}
+        <Collection items={people}>
+          {(person) => <Menu.Item id={person.id} label={person.name} />}
+        </Collection>
+      </Menu>
+    </Menu.Trigger>
+  )
+}
+```
+
+`Menu.LoadMoreItems` shows the shared Spinner while loading. When custom loading
+content is supplied as children, the caller owns its accessible text.

@@ -1,0 +1,279 @@
+# Switch
+
+## Component classification
+
+- Participates in HTML forms: **yes**
+- Storybook title: `Components/Form/Switch`
+
+## Implementation foundation
+
+Compose React Aria Components `SwitchField`, `SwitchButton`, and `Text`, with
+the design-system `FieldError` and Typography components. React Aria Components
+owns switch semantics, selection, validation, form, focus, and interaction
+behavior; do not recreate those interactions.
+
+## Purpose
+
+A Switch turns a setting on or off immediately.
+
+Use a Switch for a setting with an immediate effect. Use a Checkbox when the
+user is selecting an option for a form or a later action.
+
+## Anatomy
+
+- Field: implemented with React Aria Components `SwitchField`
+- Button: implemented with React Aria Components `SwitchButton`
+  - Track
+  - Thumb
+  - Optional visible label: rendered with Typography using the `content`
+    variant
+- Optional description: implemented with React Aria Components `Text` in the
+  `description` slot
+- Optional validation error: implemented with the design-system `FieldError`
+
+`SwitchField` owns selection, validation, form, disabled, and read-only state.
+`SwitchButton` is the interactive area containing the track, thumb, and optional
+label.
+
+## Variants and sizes
+
+Variants:
+
+- `primary` (default)
+- `secondary`
+- `destructive`
+
+Sizes:
+
+- `medium` (default)
+- `large`
+
+The track height matches the corresponding Checkbox box height. The thumb
+diameter is 4px less than the track height: the thumb sits 1px inside the 1px
+track border, so it is inset by 2px from every outer edge of the track. The
+label uses the corresponding Typography size:
+
+| Switch size | Track width | Track height | Thumb diameter | Label gap | Label size |
+| ----------- | ----------- | ------------ | -------------- | --------- | ---------- |
+| `medium`    | 36px        | 20px         | 16px           | 8px       | `md`       |
+| `large`     | 44px        | 24px         | 20px           | 12px      | `lg`       |
+
+All Typography text in the Switch (label and description, and the FieldError
+message through FieldError) passes `scale="ui"` explicitly, so its size does not
+vary with the viewport. Typography's default `fluid` scale must not be used.
+
+## States
+
+- unselected
+- selected
+- hovered
+- pressed
+- focus-visible
+- disabled
+- read-only
+- required
+- invalid
+
+Selected track colors use the corresponding Checkbox variant colors. The
+unselected `primary` and `destructive` track is a solid neutral:
+`colors.border.default` fill and border, darkening to
+`colors.control.track.hover` with a `colors.border.strong` border when hovered
+or pressed. While such a Switch is pressed, its track keeps that hovered color;
+once selected, it changes directly to the selected track color. Their
+unselected thumb is the `colors.control.knob` knob. The track keeps 3:1 against
+the page canvas (3.25:1 light, 5.60:1 dark) and the knob keeps 3:1 against the
+track (3.44:1 light, 3.25:1 dark).
+
+The unselected `secondary` track stays light and outlined: a
+`colors.surface.subtle` fill in every state, with a `colors.border.default`
+border (3.05:1 light, 4.16:1 dark against the fill) that becomes
+`colors.border.strong` when hovered or pressed. Its unselected knob uses the same
+outline color, `colors.border.default`, so the knob that shows the state keeps
+3:1 against the fill (3.05:1 light, 4.16:1 dark). `colors.border.strong` would
+measure higher, but it is the disabled knob color (`colors.content.subtle`) in
+both themes, so it is not used for an enabled knob.
+
+The thumb casts the theme-aware `switch.thumb-shadow` so it reads as a knob
+above the track; a disabled thumb casts none. Forced-colors mode removes the
+shadow.
+Disabled overrides hovered, pressed, and focus styling. Read-only prevents
+changes but retains the current selected or unselected appearance. Invalid
+state uses the shared error border role while retaining a visible focus ring.
+
+## Behavior
+
+- Toggles between on and off with pointer input.
+- Toggles with Space when focused; Enter does not toggle the Switch.
+- Does not toggle while disabled or read-only.
+- Supports controlled selection with `isSelected` and `onChange`.
+- Supports uncontrolled selection with `defaultSelected`.
+- Supports native form submission through `name` and `value`.
+- Supports required and custom validation through `isRequired`, `isInvalid`,
+  `validate`, and `validationBehavior`.
+- Uses React Aria Components state and interaction behavior; do not recreate it
+  with handwritten event handlers.
+- Under `prefers-reduced-motion: no-preference`, the thumb slides between its
+  positions with a `transform` transition of `switch.motion.duration` (150ms)
+  and `switch.motion.easing`. Under `prefers-reduced-motion: reduce` it has no
+  transition and moves at once.
+
+## Accessibility
+
+- A visible label is optional, but every Switch must have an accessible name.
+- When no visible label is rendered, the consumer must provide `aria-label` or
+  `aria-labelledby`.
+- The track, thumb, and label form one interactive target through
+  `SwitchButton`.
+- Keyboard focus must be clearly visible.
+- On/off, disabled, read-only, required, and invalid states must be exposed
+  accessibly and must not be conveyed by color alone.
+- Description and error content must be associated through React Aria
+  Components.
+- The component must support high-contrast/forced-colors mode.
+
+## Content guidelines
+
+- Use a concise setting name as the label.
+- Describe the setting itself rather than the action of toggling it.
+- Use the description for context when the setting's effect is not clear from
+  its label.
+- Use error text to state what is wrong and, when known, how to correct it.
+
+## Public API
+
+The component composes React Aria Components `SwitchField`, `SwitchButton`, and
+`Text`, plus the design-system `FieldError` and Typography components.
+Unchanged field props are inherited from the installed
+`react-aria-components@1.22.1` `SwitchFieldProps` type via
+`Omit<SwitchFieldProps, 'children' | 'style' | 'aria-label' |
+'aria-labelledby'>`. The wrapper replaces `children` and the accessible-name
+combination, excludes inline `style`, and adds variant, size, description, and
+validation message adapters. Other forwarded props, including `className`,
+form, validation, state, events, and DOM props, retain their upstream types and
+are not redeclared below.
+
+| Prop              | Type                                                         | Default   | Description                                                      |
+| ----------------- | ------------------------------------------------------------ | --------- | ---------------------------------------------------------------- |
+| `variant`         | `primary \| secondary \| destructive`                        | `primary` | Visual importance and selected track color.                      |
+| `size`            | `medium \| large`                                            | `medium`  | Track, thumb, and label size.                                    |
+| `children`        | `ReactNode`                                                  | none      | Optional visible label.                                          |
+| `description`     | `ReactNode`                                                  | none      | Optional guidance associated with the Switch.                    |
+| `errorMessage`    | `ReactNode \| ((validation: ValidationResult) => ReactNode)` | none      | Optional validation message rendered through FieldError.         |
+| `aria-label`      | `string`                                                     | none      | Required when no visible label or `aria-labelledby` is supplied. |
+| `aria-labelledby` | `string`                                                     | none      | Required when no visible label or `aria-label` is supplied.      |
+
+## Token contract
+
+Switch tokens live under `switch` in `tokens/components.json`:
+
+- `switch.{variant}.track.background.{default | hover | pressed | disabled}`
+  describes the unselected track.
+- `switch.{variant}.track.background.selected.{default | hover | pressed |
+disabled}` describes the selected track and aliases the matching Checkbox
+  variant background roles.
+- `switch.{variant}.track.border.{default | hover | pressed | disabled}`
+  describes the unselected track border.
+- `switch.{variant}.track.border.selected.{default | hover | pressed |
+disabled}` describes the selected track border and aliases the matching
+  Checkbox variant border roles.
+- `switch.{variant}.track.border.invalid` uses the semantic error color.
+- `switch.{variant}.thumb.background.{default | selected | disabled}` uses the
+  `colors.control.knob` role for an unselected `primary` or `destructive`
+  thumb and `colors.border.default` for an unselected `secondary` thumb, the
+  matching Checkbox content role for a selected thumb, and
+  `colors.content.subtle` for a disabled one.
+- `switch.thumb-shadow` aliases the theme-aware `shadow.raised`, the thumb's
+  `box-shadow` in every state except disabled.
+- `switch.motion.{duration | easing}` alias `motion.feedback.{duration |
+easing}` for the thumb slide.
+- `switch.{size}.{label-gap | track-width | track-height | thumb-size}` defines
+  the medium and large geometry in the table above.
+- `switch.track-radius` and `switch.thumb-radius` use the rounded primitive.
+- Switch has no focus-ring tokens. The focus-visible state uses the shared
+  focus ring (`colors.focus.ring`, `focus.ring.width`, `focus.ring.offset`; see
+  the Component Authoring Standard), drawn as an outline on the track.
+
+Switch colors do not reference Checkbox component tokens in CSS; the Switch
+tokens alias the corresponding semantic colors. No raw design values may be
+introduced in component CSS.
+
+## Required examples
+
+- All variants and sizes
+- Selected and unselected
+- Disabled selected and unselected
+- Read-only selected and unselected
+- Required Switch with validation
+- Invalid Switch with an error message
+- With a visible label and description
+- Without a visible label and with an accessible name
+
+## Required tests
+
+- Accessibility checks for every story.
+- Space toggles the Switch when focused; Enter does not toggle it.
+- Pointer input toggles the Switch.
+- Disabled and read-only states prevent changes.
+- Controlled and uncontrolled selection work.
+- `name`, `value`, and `form` support native form submission.
+- Required and custom validation expose invalid state and associated error
+  content.
+- An unlabeled Switch has an accessible name.
+- The rendered label and description text use the Typography `ui` scale, not
+  `fluid`.
+- React Aria Components state attributes select the expected token-backed
+  styles.
+- Focus remains visible in forced-colors mode.
+- The track measures 36 by 20px (`medium`) and 44 by 24px (`large`), and the
+  thumb is inset by 2px from the track's outer edges, unselected and selected.
+- The unselected `primary` and `destructive` track uses
+  `colors.border.default` for its fill and border and the unselected thumb
+  `colors.control.knob`; the unselected `secondary` track uses
+  `colors.surface.subtle` with a `colors.border.default` border and a
+  `colors.border.default` thumb, at least 3:1 against that fill in both
+  themes.
+- The thumb has the `switch.thumb-shadow` box shadow in light and dark, and none
+  when disabled.
+- The thumb has a `transform` transition of `switch.motion.duration` and
+  `switch.motion.easing` under `prefers-reduced-motion: no-preference`, and no
+  transition under `reduce`.
+
+### Visual tests
+
+`Switch.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+All cases render the label "Enable notifications".
+
+| Screenshot                            | Props and state                                                                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `switch-{variant}-medium-{selection}` | Every `variant` (`primary`, `secondary`, `destructive`) at the default `size`, unselected and selected (`defaultSelected`).                        |
+| `switch-primary-large-{selection}`    | `size="large"` with the default `variant`, unselected and selected. Size changes only the geometry, so it is not combined with the other variants. |
+| `switch-disabled-{selection}`         | `isDisabled`, unselected and selected.                                                                                                             |
+| `switch-invalid`                      | `isInvalid` with an `errorMessage`.                                                                                                                |
+| `switch-description`                  | `description`.                                                                                                                                     |
+| `switch-focus-visible`                | Default props, focused with the Tab key.                                                                                                           |
+
+`{selection}` is `unselected` or `selected`.
+
+## Acceptance criteria
+
+- The implementation composes `SwitchField`, `SwitchButton`, and `Text` from
+  React Aria Components, plus the shared FieldError and Typography components.
+- The component exposes exactly the `primary`, `secondary`, and `destructive`
+  variants and the `medium` and `large` sizes, with `primary` and `medium` as
+  defaults.
+- Controlled and uncontrolled state, validation, form behavior, labeling,
+  keyboard interaction, and pointer interaction are provided by React Aria
+  Components.
+- Selected track colors use the corresponding Checkbox variant semantic roles;
+  unselected track colors remain neutral.
+- Medium and large geometry follows the documented Checkbox-derived sizes and
+  is token-backed.
+- Focus-visible and invalid states are visually distinct and remain accessible
+  in forced-colors mode.
+- The label and description pass `scale="ui"` to Typography.
+- No raw design values appear in component CSS.
+- All documented keyboard behavior and accessibility relationships are tested.

@@ -1,0 +1,368 @@
+# TextField
+
+## Component classification
+
+- Participates in HTML forms: **yes**
+- Storybook title: `Components/Form/TextField`
+
+## Implementation foundation
+
+Compose React Aria Components `TextField`, `Label`, `Input`, and `Text`, with
+the design-system `FieldError` and Typography components. React Aria
+Components owns field value, validation, form, labeling, focus, and keyboard
+behavior; do not recreate those interactions.
+
+## Purpose
+
+A TextField allows a user to enter and edit a single-line plain-text value.
+
+Use a TextField for names, email addresses, passwords, search terms, telephone
+numbers, URLs, and other short text values. Use a separate TextArea component
+for multi-line input and a purpose-built component when the value is not plain
+text.
+
+## Anatomy
+
+- Field: implemented with React Aria Components `TextField`
+- Optional visible label: implemented with React Aria Components `Label` and
+  rendered through Typography using `elementType="span"`, `variant="content"`,
+  and `size="md"`
+- Input: implemented with React Aria Components `Input`; its entered text and
+  placeholder inherit Typography `content` at size `md` from a Typography
+  wrapper; the Input uses `font: inherit` and `letter-spacing: inherit` while
+  retaining its native editable behavior
+- Optional description: implemented with React Aria Components `Text` in the
+  `description` slot and rendered through Typography using `variant="content"`
+  and `size="sm"`
+- Optional error: implemented with the design-system FieldError component. The
+  TextField passes `errorMessage` directly as FieldError children; FieldError
+  wraps the selected message in Typography using `variant="content"`,
+  `size="sm"`, and `textColor="error"`.
+
+The React Aria TextField owns value, validation, disabled and read-only state,
+labeling, accessible relationships, and form behavior. The Input is the native
+editable control. TextField exposes a curated prop API and does not accept
+children.
+
+## Variants and sizes
+
+TextField has no visual variants and no public size prop. It has one default
+size. Adding a visual variant or size requires a revision to this specification.
+
+The fixed Typography mapping is:
+
+| Part                        | Typography variant | Typography size |
+| --------------------------- | ------------------ | --------------- |
+| Label                       | `content`          | `md`            |
+| Input value and placeholder | `content`          | `md`            |
+| Description                 | `content`          | `sm`            |
+
+All Typography text in the TextField (label, Input value and placeholder,
+description, and the FieldError message through FieldError) passes
+`scale="ui"` explicitly, including the Typography wrapper of the Input, so its
+size does not vary with the viewport. Typography's default `fluid` scale must
+not be used.
+
+Typography owns label and description text color. Labels use `primary` by
+default, `error` when invalid, and `subtle` when disabled. Descriptions use
+`secondary` by default and `subtle` when disabled. Disabled styling takes
+precedence over invalid label styling.
+
+### Input height is a minimum
+
+The `textfield.height` token defines the **minimum** height of the Input, not a
+fixed height. The Input is at least that tall and grows when its text grows, for
+example with a larger browser font size, page zoom, or WCAG 1.4.12 text-spacing
+overrides. The Input uses `min-height` and sets no fixed `height` and no
+`max-height`, and it never clips its entered text or placeholder.
+
+- With the default root font size, single-line text, and the default text
+  spacing, the Input renders at its minimum height, so the default look does not
+  change. The block padding (`textfield.padding-block`) plus the single-line
+  text height plus the border must therefore not exceed the minimum height at
+  the default font size. The token phase verifies this.
+- The minimum height applies in every state, including disabled, read-only, and
+  invalid. The horizontal geometry (`padding-inline`, `border-width`, `radius`)
+  is unchanged.
+- The Input has block padding from the `textfield.padding-block` role so the
+  text has room above and below it when the Input grows.
+
+## States
+
+- default
+- hovered
+- focus-visible
+- disabled
+- read-only
+- required
+- invalid
+- invalid and hovered
+- invalid and focus-visible
+
+Value presence and placeholder visibility are not visual states. Disabled
+takes precedence over invalid, read-only, focus-visible, and hovered styling.
+Invalid styling takes precedence over read-only and hovered styling. An invalid
+focus-visible field retains both an error indication and a visible focus ring.
+
+## Behavior
+
+- Supports controlled value with `value` and `onChange`.
+- Supports uncontrolled value with `defaultValue`.
+- `onChange` receives the complete string value rather than a DOM event.
+- `type` defaults to `text` and is supplied to the React Aria TextField, which
+  configures the underlying Input.
+- Supports native form submission through `name` and `form`.
+- Supports native constraints through `isRequired`, `minLength`, `maxLength`,
+  `pattern`, and `type`, plus custom validation through `validate`.
+- Supports native and ARIA validation behavior through `validationBehavior`.
+- Disabled fields cannot be focused or edited. Read-only fields can be focused
+  and selected but not edited.
+- When invalid error content is rendered, FieldError replaces the description.
+  The description returns when the field is not invalid or no error content is
+  available to render.
+- `validate` may return `true` to indicate success or a validation error
+  (`string` or `string[]`) to indicate failure. React Aria stores the returned
+  message in its validation result; the `validate` function does not render UI
+  itself. The built-in `FieldError` displays that message by default.
+- Supports native constraints through `isRequired`, `minLength`, `maxLength`,
+  `pattern`, and `type`, in addition to custom validation through `validate`.
+- `validationBehavior` controls whether invalid values use native browser
+  constraint validation or ARIA-only validation. This component defaults to
+  `native`.
+- With `validationBehavior="native"`, invalid messages are shown when native
+  validation is triggered, such as form submission. With
+  `validationBehavior="aria"`, native browser blocking is disabled and invalid
+  state is exposed through ARIA; use `isInvalid` when the application needs to
+  control realtime invalid state.
+- React Aria Components owns keyboard, pointer, focus, value, validation,
+  labeling, and form behavior. These behaviors must not be recreated with
+  handwritten event handlers.
+
+## Accessibility
+
+- A visible label is optional, but every TextField must have an accessible
+  name. When `label` is omitted, the consumer must supply `aria-label` or
+  `aria-labelledby`.
+- Placeholder text does not provide the field's accessible name.
+- React Aria Components must associate the Label, description, and FieldError
+  with the Input.
+- Required, disabled, read-only, and invalid state must be exposed through the
+  semantics provided by React Aria Components.
+- Invalid state must not be communicated by color alone; the visible error
+  message supplies the textual indication.
+- Focus-visible styling must remain clearly visible in both valid and invalid
+  states and in forced-colors mode.
+- Replacing the description with FieldError must update the Input's accessible
+  description relationship without consumer-managed ids.
+- Text must remain readable and unclipped when it grows: the Input text scales
+  with the user's browser font size and page zoom (WCAG 2.2 SC 1.4.4 Resize
+  Text), and the Input grows with it instead of clipping its text.
+- Entered text and placeholder must not be lost or clipped when the user
+  overrides text spacing (line height 1.5, letter spacing 0.12em, word spacing
+  0.16em; WCAG 2.2 SC 1.4.12 Text Spacing). The Input has no fixed height or
+  `max-height` that would hide its text.
+- Target size: the Input's pointer target must be at least 24 by 24 CSS px (WCAG
+  2.2 SC 2.5.8 Target Size (Minimum)); 44 CSS px is guidance only. The
+  `textfield.height` token must resolve to at least 24 CSS px, which the token
+  phase verifies.
+
+## Content guidelines
+
+- Use a concise noun or short phrase for the label.
+- Use description text for format guidance or context that helps before an
+  error occurs.
+- Use error text to state what is wrong and, when known, how to correct it.
+- Do not repeat the label as the placeholder.
+- Do not put essential instructions only in placeholder text.
+
+## Public API
+
+The component composes React Aria Components `TextField`, `Label`, `Input`, and
+`Text`, plus the design-system FieldError and Typography components. It exposes
+a curated prop API and does not accept `children` or render-function
+composition. Unchanged field props are inherited from the installed
+`react-aria-components@1.22.1` `TextFieldProps` type via
+`Omit<TextFieldProps, 'children' | 'onKeyDown' | 'onKeyPress' | 'onKeyUp' |
+'style' | 'type'>`. The wrapper replaces `type`, supplies an empty-string
+`defaultValue` when omitted, and excludes the named props. All remaining
+forwarded input, validation, form, focus, event, DOM, and ARIA props keep their
+upstream types; they are not redeclared below.
+
+| Prop           | Type                                                         | Default | Description                                                      |
+| -------------- | ------------------------------------------------------------ | ------- | ---------------------------------------------------------------- |
+| `label`        | `string`                                                     | none    | Optional visible label.                                          |
+| `description`  | `string`                                                     | none    | Optional guidance displayed when no error is shown.              |
+| `errorMessage` | `ReactNode \| ((validation: ValidationResult) => ReactNode)` | none    | Validation message that replaces the description when displayed. |
+| `type`         | `text \| email \| password \| search \| tel \| url`          | `text`  | Native input type configured through React Aria TextField.       |
+| `placeholder`  | `string`                                                     | none    | Short input hint; never the accessible-name mechanism.           |
+| `defaultValue` | `string`                                                     | `''`    | Initial uncontrolled value when no value is supplied.            |
+
+`style`, an Input-specific class name, and Input keyboard handlers remain
+excluded. `children` and render-function composition are intentionally not part
+of the public API.
+
+`validate` receives the current string value and returns `true` when valid, or
+a `string` / `string[]` containing validation error messages when invalid. The
+`errorMessage` prop optionally controls how the validation result is displayed;
+when omitted, TextField omits FieldError children and FieldError displays
+React Aria's `defaultChildren` from its validation render props. A supplied
+`errorMessage` value or render function is passed directly to FieldError.
+`isInvalid` controls invalid state, while `validate` supplies the message
+associated with validation.
+
+## Token contract
+
+Component tokens live under `textfield` in `tokens/components.json`:
+
+- `background.{default | disabled | readonly}` controls the Input background.
+- `content.{default | disabled | readonly}` controls entered text.
+- `placeholder.{default | disabled}` controls placeholder text.
+- `border.{default | hover | disabled | readonly | invalid}` controls the Input
+  border.
+- `label.{default | disabled | invalid}` controls label text.
+- `description.{default | disabled}` controls description text.
+- `border-width`, `height`, `padding-block`, `padding-inline`, and `radius`
+  define Input geometry. `height` is the Input's **minimum** height and is
+  applied as `min-height`, never as a fixed `height`. Its `$description` reads
+  "Minimum Input height, applied as min-height so the Input grows with its
+  text."
+- `padding-block` is the Input's block padding, so the text has room above and
+  below it when the Input grows:
+
+  | Token                     | Alias          | Resolved | Generated CSS variable      |
+  | ------------------------- | -------------- | -------- | --------------------------- |
+  | `textfield.padding-block` | `dimensions.6` | 6px      | `--textfield-padding-block` |
+
+  Fit check at the default 16px root font size with single-line text: the Input
+  text is Typography `content` `md` on the `ui` scale, 16px x `line-height.normal`
+  1.5 = 24px; the border is 1px per side (`textfield.border-width` =
+  `borders.sm`); the Input uses `box-sizing: border-box`. Total: 2 x 6px
+  padding + 24px text + 2 x 1px border = 38px, within the 40px minimum
+  (`dimensions.40`). `textfield.height` resolves to 40px, at least 24px
+  (WCAG 2.2 SC 2.5.8). The next larger padding step, `dimensions.sm` (8px),
+  gives 42px and does not fit.
+
+- `spacing.label-to-input`, `spacing.input-to-description`, and
+  `spacing.input-to-error` define the vertical relationships between parts.
+- `shadow` is the Input's `box-shadow`. It aliases the theme-aware
+  `shadow.raised` (two soft near-black layers in light, one black layer in
+  dark) and applies in every state except disabled and read-only, which have
+  no shadow, so a field that cannot be edited does not look raised. The shadow
+  is drawn outside the border box and does not change the Input's size.
+  Forced-colors mode removes it.
+
+TextField has no focus-ring tokens. The focus-visible state of the Input,
+valid or invalid, uses the shared focus ring (`colors.focus.ring`,
+`focus.ring.width`, `focus.ring.offset`; see the Component Authoring Standard),
+drawn as an outline outside the Input border. The ring does not change color
+when the field is invalid; the error border and `FieldError` carry the invalid
+indication.
+
+FieldError retains its own `field-error.content` token. Typography uses its
+existing semantic typography tokens; TextField must not duplicate or consume
+typography tokens. TextField passes label and description colors through
+Typography's `textColor` prop. Its native Input inherits font and letter
+spacing from the Typography wrapper. Component CSS must use the
+component tokens and must not contain raw design values.
+
+## Required examples
+
+- Uncontrolled field with a visible label and placeholder
+- Controlled field displaying its current value
+- Field with a description
+- Required invalid field where FieldError replaces the description
+- Disabled field
+- Read-only field
+- Password, email, search, telephone, and URL types
+- Field without a visible label and with an accessible name
+- Field with a larger root font size and with WCAG 1.4.12 text-spacing
+  overrides, showing the Input growing without clipping its text
+
+## Required tests
+
+- Accessibility checks for every story.
+- A visible label names the Input.
+- `aria-label` or `aria-labelledby` names an Input without a visible label.
+- Placeholder text alone is not treated as the accessible name.
+- Controlled and uncontrolled values work and `onChange` receives a string.
+- Keyboard entry, selection, Tab focus, and form submission retain React Aria
+  and native behavior.
+- Disabled prevents focus and editing; read-only permits focus and selection but
+  prevents editing.
+- Required, length, pattern, type, and custom validation work with native and
+  ARIA validation behavior.
+- A custom `validate` callback receives the string value and its returned error
+  message is displayed by FieldError.
+- FieldError is shown only when invalid error content resolves and replaces the
+  description visually and in the accessible description relationship.
+- The description returns when FieldError is not displayed.
+- Label, Input text, placeholder, and description use their documented
+  Typography mappings; the native Input inherits font and letter spacing from
+  its Typography wrapper, and FieldError owns Typography presentation for
+  error text.
+- The rendered label, Input text, placeholder, and description use the
+  Typography `ui` scale, not `fluid`.
+- Hover, invalid, disabled, and read-only styles use generated TextField
+  tokens. Focus-visible uses the shared focus ring, also when invalid.
+- The Input has the `textfield.shadow` box shadow in light and dark when
+  default, hovered, focus-visible, and invalid, and none when disabled or
+  read-only; forced-colors mode removes it.
+- All generated `--textfield-*` CSS variables exist and resolve in light and
+  dark themes.
+- The Input uses `min-height` from the `textfield.height` token and
+  `padding-block` from the `textfield.padding-block` token, and has no fixed
+  `height` and no `max-height`. At the default root font size with single-line
+  text, the Input's height equals the minimum height, so the default look is
+  unchanged.
+- With a larger root font size, the Input's text size and height both increase,
+  and the text stays within the Input box.
+- With text-spacing overrides applied (line height 1.5, letter spacing 0.12em,
+  word spacing 0.16em), the entered text and placeholder are not clipped.
+- The Input's pointer target is at least 24 by 24 CSS px, and the
+  `textfield.height` token resolves to at least 24 CSS px.
+
+### Visual tests
+
+`TextField.test.visual.tsx` screenshots the cases below in the `light` and `dark`
+themes, named `<screenshot>-<theme>`, with reduced motion emulated. Baselines
+live in `__screenshots__` and are rendered in the Playwright Docker image with
+`npm run test:visual`.
+
+All cases render `label="Email"` in a 280px-wide parent.
+
+| Screenshot                         | Props and state                                                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `text-field-default`               | `placeholder` and no value.                                                       |
+| `text-field-filled`                | `defaultValue`.                                                                   |
+| `text-field-description`           | `description` and `placeholder`.                                                  |
+| `text-field-disabled`              | `isDisabled` with a `defaultValue` and a `description`.                           |
+| `text-field-read-only`             | `isReadOnly` with a `defaultValue`.                                               |
+| `text-field-invalid`               | `isInvalid` with a `defaultValue` and an `errorMessage`.                          |
+| `text-field-focus-visible`         | `placeholder`, focused with the Tab key.                                          |
+| `text-field-invalid-focus-visible` | `isInvalid` with a `placeholder` and an `errorMessage`, focused with the Tab key. |
+
+## Acceptance criteria
+
+- The implementation composes React Aria Components `TextField`, `Label`,
+  `Input`, and `Text`, plus the design-system FieldError and Typography.
+- React Aria Components owns value, validation, form, labeling, keyboard,
+  pointer, and accessible-relationship behavior.
+- The public API is the curated prop API documented above and exposes no visual
+  variant, size, multiline, `children`, render-function, or `style` API.
+- Label and Input content use Typography `content/md`; the native Input
+  inherits font and letter spacing from its Typography wrapper. Description
+  uses Typography `content/sm`; FieldError wraps the selected message in
+  Typography `content/sm` with error text color. Label and description colors
+  are selected through Typography's `textColor` prop based on field state. All
+  of this Typography text passes `scale="ui"`.
+- FieldError replaces the description while displayed.
+- Every visual value uses TextField, FieldError, Typography, or shared semantic
+  tokens; no raw design values appear in component CSS.
+- The `textfield.height` token is used as a minimum (`min-height`) and the
+  Input has block padding from `textfield.padding-block`. The Input has
+  no fixed `height`, so it grows with larger text and never clips it, and at the
+  default root font size with single-line text its height and appearance are
+  unchanged.
+- The Input's pointer target is at least 24 by 24 CSS px (WCAG 2.2 SC 2.5.8).
+- All documented keyboard behavior, validation behavior, and accessibility
+  relationships are tested.

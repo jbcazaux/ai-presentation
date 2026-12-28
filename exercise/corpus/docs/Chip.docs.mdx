@@ -1,0 +1,50 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks'
+
+import * as ChipStories from './Chip.stories'
+
+<Meta of={ChipStories} />
+
+# Chip
+
+## Purpose and usage
+
+Chip presents a short, static label with a selected visual type. Use it for
+non-interactive information such as categories, states, or metadata. If the
+content must be selected, dismissed, navigated, or announced as a status
+message, put the Chip inside an appropriate control or use a component with
+that behavior.
+
+## Basic usage
+
+```tsx
+const Example = () => {
+  return (
+    <Chip type="neutral" size="small">
+      Draft
+    </Chip>
+  )
+}
+```
+
+<Canvas of={ChipStories.Playground} />
+
+## Advanced usage
+
+When a Chip has no visible label, provide a leading decorative icon and a
+meaningful `accessibleLabel`. The label remains native text inside the static
+span and the icon is hidden from the accessibility tree.
+
+```tsx
+const IconOnlyExample = () => {
+  return (
+    <Chip
+      accessibleLabel="Information"
+      leadingIcon={<InfoIcon aria-label="" />}
+      size="small"
+      type="neutral"
+    />
+  )
+}
+```
+
+<Canvas of={ChipStories.IconOnly} />
